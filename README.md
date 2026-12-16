@@ -30,6 +30,28 @@ python label_maker/label_maker.py
 python longitudinal_app/longitudinal_app.py
 ```
 
+## Kipróbálás demóadattal
+
+A repository nem tartalmaz betegadatot; a `demo/make_demo.py` mesterséges, ismert geometriájú „eret” állít elő.
+
+```
+python demo/make_demo.py
+python label_maker/label_maker.py --image demo/data/label_maker/image_hu.npy --gt demo/data/label_maker/ground_truth.npy
+python longitudinal_app/longitudinal_app.py
+```
+
+A longitudinális alkalmazásban:
+
+| Fül | Mit kell megnyitni |
+|---|---|
+| Single scan | `demo/data/runs/demo_pre/run_demo` mappa |
+| Longitudinal comparison | PRE: `demo/data/runs/demo_pre/run_demo`, POST: `demo/data/runs/demo_post/run_demo` |
+| Kiegyenesítés | CT: `demo/data/straightening/phantom_ct.nii.gz`, maszk: `phantom_aorta_mask.nii.gz` |
+
+A demóadat a működés bemutatására szolgál, a módszerek pontosságáról nem mond semmit.
+Modellsúly nélkül a predikciót futtató funkciók (Run prediction, Model Evaluator) nem használhatók.
+A spektrális elemzéshez nincs demóadat.
+
 ## Tesztek
 
 ```
