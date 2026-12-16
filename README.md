@@ -1,12 +1,13 @@
-# AortaMap – alkalmazások
+# AortaMap
 
 Az *Automatizált aortafal-elemzés fotonszámláló CT-felvételeken MI módszerekkel* című
-szakdolgozathoz (BME VIK) készült alkalmazások forráskódja.
+szakdolgozathoz (BME VIK) készült forráskód.
 
 ## Tartalom
 
 | Mappa | Alkalmazás |
 |---|---|
+| `pipeline/` | Feldolgozó csomag: lokalizálás, lumenfinomítás, középvonal, kiegyenesítés, szabályalapú szegmentálás, tesztek ([részletek](pipeline/README.md)) |
 | `label_maker/` | Annotációs eszköz a kiegyenesített aorta-keresztmetszetek címkéinek ellenőrzésére és javítására |
 | `longitudinal_app/` | Longitudinális, morfológiai és spektrális elemzés, középvonal-ellenőrzés és kiegyenesítés |
 
@@ -20,7 +21,8 @@ A dolgozatban hivatkozott néhány modul helye:
 ## Ami nincs a repositoryban
 
 Betegadat, CT-felvétel, maszk, betanított modellsúly, valamint a modelltanítás és az
-adatelőkészítés kódja. A predikciót használó funkciókhoz külön modellsúly szükséges.
+adatelőkészítés kódja. A külső modellek és eszközök (TotalSegmentator, Aortic-AAE, VMTK,
+Ultralytics YOLO) a saját forrásukból telepíthetők. A predikciót használó funkciókhoz külön modellsúly szükséges.
 
 ## Telepítés és indítás
 
@@ -53,6 +55,11 @@ Modellsúly nélkül a predikciót futtató funkciók (Run prediction, Model Eva
 A spektrális elemzéshez nincs demóadat.
 
 ## Tesztek
+
+```
+cd pipeline
+python -m pytest
+```
 
 ```
 cd label_maker

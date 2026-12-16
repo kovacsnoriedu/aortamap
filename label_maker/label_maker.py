@@ -8,9 +8,9 @@ from pathlib import Path
 
 import numpy as np
 import label_maker_review as LMR
-import label_maker_unify as UNI      # egyetlen kepbetoltesi ut (image_hu.npy) + a regi munkamenet atvetele
-import thrombus_candidate as TC   # THROMBUS_PATCH_V1
-import label_ops as LO            # harom cimke (lumen / wall / thrombus) szerkesztesi logikaja
+import label_maker_unify as UNI  # egyetlen kepbetoltesi ut (image_hu.npy) + a regi munkamenet atvetele
+import thrombus_candidate as TC  # THROMBUS_PATCH_V1
+import label_ops as LO  # harom cimke (lumen / wall / thrombus) szerkesztesi logikaja
 from PySide6.QtCore import QEvent, QObject, QPointF, QTimer, Qt
 from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (
@@ -60,9 +60,13 @@ class VolumeData:
     prediction: np.ndarray | None = None
     manual_mask: np.ndarray | None = None
     edited_slices: np.ndarray | None = None
-    thrombus: np.ndarray | None = None        # KULON thrombus-reteg (0/1, a fal-regioba agyazott); nem irja a lumen/fal maszkot
-    periaortic: np.ndarray | None = None      # KULON periaortic-reteg (0/1, manualis cimke; barmely masik cimkevel atfedhet; a modell nem predikalja)
-    aae: np.ndarray | None = None             # Aortic-AAE elozetes (0 bg, 1 blood, 2 calcified, 3 noncalcified) a labeler racson
+    thrombus: np.ndarray | None = (
+        None  # KULON thrombus-reteg (0/1, a fal-regioba agyazott); nem irja a lumen/fal maszkot
+    )
+    periaortic: np.ndarray | None = (
+        None  # KULON periaortic-reteg (0/1, manualis cimke; barmely masik cimkevel atfedhet; a modell nem predikalja)
+    )
+    aae: np.ndarray | None = None  # Aortic-AAE elozetes (0 bg, 1 blood, 2 calcified, 3 noncalcified) a labeler racson
     aae_meta: dict | None = None
     aae_dir: Path | None = None
     image_path: Path | None = None
@@ -111,10 +115,10 @@ class SlicePanel(QLabel):
         self.title = title
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setMinimumSize(110, 110)
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)   # a pixmap merete ne diktalja az elrendezest
-        self.setStyleSheet(
-            "QLabel { background: #111; color: #d7d7d7; border: 1px solid #333; }"
-        )
+        self.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored
+        )  # a pixmap merete ne diktalja az elrendezest
+        self.setStyleSheet("QLabel { background: #111; color: #d7d7d7; border: 1px solid #333; }")
         self.setText(title)
         self._qimage: QImage | None = None
         self._source_shape: tuple[int, int] | None = None
@@ -124,8 +128,8 @@ class SlicePanel(QLabel):
         self._brush_radius = 0
         self._brush_pos: tuple[int, int] | None = None
         self.show_brush = False
-        self._brush_color = QColor(255, 255, 255)   # az aktiv cimke szine (Draw: halvany kitoltes)
-        self._brush_erase = False                   # Erase: szaggatott korvonal + minusz, kitoltes nelkul
+        self._brush_color = QColor(255, 255, 255)  # az aktiv cimke szine (Draw: halvany kitoltes)
+        self._brush_erase = False  # Erase: szaggatott korvonal + minusz, kitoltes nelkul
         self.edit_callback = None
         self.paint_begin_callback = None
         self.paint_end_callback = None
@@ -262,9 +266,7 @@ class SlicePanel(QLabel):
         src_w = self._qimage.width()
         src_h = self._qimage.height()
         crop_x0, crop_y0, crop_w, crop_h = self._crop_rect(src_w, src_h)
-        pix = QPixmap.fromImage(
-            self._qimage.copy(crop_x0, crop_y0, crop_w, crop_h)
-        )
+        pix = QPixmap.fromImage(self._qimage.copy(crop_x0, crop_y0, crop_w, crop_h))
         scaled = pix.scaled(
             self.size(),
             Qt.AspectRatioMode.KeepAspectRatio,
@@ -291,7 +293,9 @@ class SlicePanel(QLabel):
                 cx = (x - crop_x0 + 0.5) * sx
                 cy = (y - crop_y0 + 0.5) * sy
                 radius = max(2.0, (self._brush_radius + 0.5) * (sx + sy) / 2)
-                if not self._brush_erase:                          # DRAW: halvany, atttetszo kitoltes az aktiv cimke szinevel (a kep alatta jol latszik)
+                if (
+                    not self._brush_erase
+                ):  # DRAW: halvany, atttetszo kitoltes az aktiv cimke szinevel (a kep alatta jol latszik)
                     fill = QColor(self._brush_color)
                     fill.setAlpha(55)
                     painter.setBrush(fill)
@@ -302,7 +306,7 @@ class SlicePanel(QLabel):
                     ring.setAlpha(235)
                     painter.setPen(QPen(ring, 1.6))
                     painter.drawEllipse(QPointF(cx, cy), radius, radius)
-                else:                                              # ERASE: kitoltes nelkul, szaggatott korvonal + minusz (nem csak szin kulonbozteti meg)
+                else:  # ERASE: kitoltes nelkul, szaggatott korvonal + minusz (nem csak szin kulonbozteti meg)
                     painter.setBrush(Qt.BrushStyle.NoBrush)
                     painter.setPen(QPen(QColor(0, 0, 0, 200), 3.0))
                     painter.drawEllipse(QPointF(cx, cy), radius, radius)
@@ -361,39 +365,63 @@ class PredictionAdapter:
 
         class DoubleConv(nn.Module):
             def __init__(self, ci, co):
-                super().__init__(); g = min(8, co)
+                super().__init__()
+                g = min(8, co)
                 self.net = nn.Sequential(
-                    nn.Conv2d(ci, co, 3, padding=1, bias=False), nn.GroupNorm(g, co), nn.ReLU(True),
-                    nn.Conv2d(co, co, 3, padding=1, bias=False), nn.GroupNorm(g, co), nn.ReLU(True))
-            def forward(self, x): return self.net(x)
+                    nn.Conv2d(ci, co, 3, padding=1, bias=False),
+                    nn.GroupNorm(g, co),
+                    nn.ReLU(True),
+                    nn.Conv2d(co, co, 3, padding=1, bias=False),
+                    nn.GroupNorm(g, co),
+                    nn.ReLU(True),
+                )
+
+            def forward(self, x):
+                return self.net(x)
 
         def norm_skips(skips, depth):
             n = depth - 1
-            if skips is None: return [True] * n
+            if skips is None:
+                return [True] * n
             v = [bool(s) for s in skips]
             return v if len(v) == n else [True] * n
 
         class UNet(nn.Module):
             def __init__(self, in_ch, out_ch, base, depth, skip_connections=None):
-                super().__init__(); self.skips = norm_skips(skip_connections, depth)
-                chs = [base * (2 ** i) for i in range(depth)]
+                super().__init__()
+                self.skips = norm_skips(skip_connections, depth)
+                chs = [base * (2**i) for i in range(depth)]
                 self.inc = DoubleConv(in_ch, chs[0])
-                self.downs = nn.ModuleList([nn.Sequential(nn.MaxPool2d(2), DoubleConv(chs[i], chs[i + 1])) for i in range(depth - 1)])
-                self.upconvs = nn.ModuleList([nn.ConvTranspose2d(chs[i], chs[i - 1], 2, stride=2) for i in range(depth - 1, 0, -1)])
-                self.ups = nn.ModuleList([DoubleConv(chs[i - 1] * (2 if self.skips[i - 1] else 1), chs[i - 1]) for i in range(depth - 1, 0, -1)])
+                self.downs = nn.ModuleList(
+                    [nn.Sequential(nn.MaxPool2d(2), DoubleConv(chs[i], chs[i + 1])) for i in range(depth - 1)]
+                )
+                self.upconvs = nn.ModuleList(
+                    [nn.ConvTranspose2d(chs[i], chs[i - 1], 2, stride=2) for i in range(depth - 1, 0, -1)]
+                )
+                self.ups = nn.ModuleList(
+                    [
+                        DoubleConv(chs[i - 1] * (2 if self.skips[i - 1] else 1), chs[i - 1])
+                        for i in range(depth - 1, 0, -1)
+                    ]
+                )
                 self.head = nn.Conv2d(chs[0], out_ch, 1)
+
             def forward(self, x):
                 s = [self.inc(x)]
-                for d in self.downs: s.append(d(s[-1]))
+                for d in self.downs:
+                    s.append(d(s[-1]))
                 f = s[-1]
                 for j, (uc, up) in enumerate(zip(self.upconvs, self.ups)):
-                    f = uc(f); sk = s[-2 - j]
-                    if f.shape[-2:] != sk.shape[-2:]: f = F.interpolate(f, size=sk.shape[-2:], mode="nearest")
+                    f = uc(f)
+                    sk = s[-2 - j]
+                    if f.shape[-2:] != sk.shape[-2:]:
+                        f = F.interpolate(f, size=sk.shape[-2:], mode="nearest")
                     level = len(s) - 2 - j
                     f = up(torch.cat([sk, f], 1) if self.skips[level] else f)
                 return self.head(f)
 
         import types as _types
+
         assert self.model_path is not None
         device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
@@ -405,16 +433,25 @@ class PredictionAdapter:
                 try:
                     return torch.load(str(self.model_path), map_location=device, weights_only=False)
                 except ModuleNotFoundError as e:
-                    err = e; name = getattr(e, "name", None)
+                    err = e
+                    name = getattr(e, "name", None)
                     if not name or name in sys.modules:
                         raise
                     stub = _types.ModuleType(name)
+
                     class _Dummy:
-                        def __init__(self, *a, **k): pass
+                        def __init__(self, *a, **k):
+                            pass
+
                         def __setstate__(self, s):
-                            try: self.__dict__.update(s)
-                            except Exception: pass
-                        def __getattr__(self, n): return None
+                            try:
+                                self.__dict__.update(s)
+                            except Exception:
+                                pass
+
+                        def __getattr__(self, n):
+                            return None
+
                     stub.__getattr__ = lambda n: _Dummy
                     sys.modules[name] = stub
                     print(f"[label_maker] hianyzo modul stubbolva a checkpoint betoltesehez: {name}")
@@ -426,7 +463,11 @@ class PredictionAdapter:
         arch = ckpt.get("arch", {}) if isinstance(ckpt, dict) else {}
         in_ch = int(state["inc.net.0.weight"].shape[1]) if "inc.net.0.weight" in state else int(arch.get("in_ch", 3))
         out_ch = int(state["head.weight"].shape[0]) if "head.weight" in state else int(arch.get("out_ch", 3))
-        base = int(arch.get("base", state["inc.net.0.weight"].shape[0])) if "inc.net.0.weight" in state else int(arch.get("base", 32))
+        base = (
+            int(arch.get("base", state["inc.net.0.weight"].shape[0]))
+            if "inc.net.0.weight" in state
+            else int(arch.get("base", 32))
+        )
         if arch.get("depth"):
             depth = int(arch["depth"])
         else:
@@ -440,9 +481,11 @@ class PredictionAdapter:
         model.eval()
 
         img = image.astype(np.float32)
-        if img.max() > 1.5 or img.min() < -0.5:                       # nyers HU -> a tanitassal azonos normalizalas
+        if img.max() > 1.5 or img.min() < -0.5:  # nyers HU -> a tanitassal azonos normalizalas
             img = (np.clip(img, -160.0, 440.0) + 160.0) / 600.0
-        left = in_ch // 2; offs = list(range(-left, in_ch - left)); Z = img.shape[0]
+        left = in_ch // 2
+        offs = list(range(-left, in_ch - left))
+        Z = img.shape[0]
         prediction = np.zeros(image.shape, dtype=np.uint8)
         with torch.no_grad():
             for z in range(Z):
@@ -474,11 +517,21 @@ class LabelMakerWindow(QMainWindow):
         self.brush_radius = 5
         self.annotation_class = 1
         self.global_overlay_alpha = 0.42
-        self.class_overlay_alpha = {1: 0.42, 2: 0.42, 3: 0.42, 4: 0.60, 5: 0.60}   # 3 = plaque, 4 = thrombus, 5 = periaortic (kulon retegek)
+        self.class_overlay_alpha = {
+            1: 0.42,
+            2: 0.42,
+            3: 0.42,
+            4: 0.60,
+            5: 0.60,
+        }  # 3 = plaque, 4 = thrombus, 5 = periaortic (kulon retegek)
         # --- automatikus thrombus-jelolt (AAE noncalcified ∩ fal ∩ NOT lumen; NEM ground truth) ---
-        self.thrombus_params = TC.load_default_params()      # a reszletes parameterek a hatterben: thrombus_params.json (az orvosi GUI-ban nem jelennek meg)
-        self.thrombus_enabled = True                         # 'Thrombus prediction: ON / OFF' kapcsolo
-        self._session_thrombus_flag: bool | None = None      # a munkamenetbol visszatoltott ON/OFF allapot (None = nincs mentett)
+        self.thrombus_params = (
+            TC.load_default_params()
+        )  # a reszletes parameterek a hatterben: thrombus_params.json (az orvosi GUI-ban nem jelennek meg)
+        self.thrombus_enabled = True  # 'Thrombus prediction: ON / OFF' kapcsolo
+        self._session_thrombus_flag: bool | None = (
+            None  # a munkamenetbol visszatoltott ON/OFF allapot (None = nincs mentett)
+        )
         self.thrombus_report: dict | None = None
         self._thrombus_initialized = False
         self._stroke_before_thrombus: dict[int, np.ndarray] = {}
@@ -486,13 +539,13 @@ class LabelMakerWindow(QMainWindow):
         self.contrast = 100
         # --- CT windowing (CSAK megjelenites; a HU/model-input/maszkok VALTOZATLANOK) ---
         self.window_preset = "Vascular / CTA"  # alapertelmezett: Vascular / CTA (WL 200 / WW 600) — indulaskor es az elso kepnel is ervenyes. Auto | Soft tissue | Vascular / CTA | Calcium | Manual
-        self.win_center, self.win_width = WINDOW_PRESETS["Vascular / CTA"]   # WL / WW (HU)
-        self._img_is_hu = False                # betolteskor detektalt: nyers HU vagy normalizalt [0,1]
-        self._hu_clip = (-160.0, 440.0)        # normalizalt kep -> HU visszakepzes (a training-clip)
+        self.win_center, self.win_width = WINDOW_PRESETS["Vascular / CTA"]  # WL / WW (HU)
+        self._img_is_hu = False  # betolteskor detektalt: nyers HU vagy normalizalt [0,1]
+        self._hu_clip = (-160.0, 440.0)  # normalizalt kep -> HU visszakepzes (a training-clip)
         # --- semi-automatic calcified plaque candidate (HU-kuszob; csak raw HU-n) ---
-        self.plaque_hu_lo = 350.0              # also HU kuszob (kontraszttal telt lumen felett; a falra szukitve biztonsagos)
-        self.plaque_hu_hi = 3000.0             # felso HU kuszob (calcium/metal is bele)
-        self.plaque_min_cc = 3                 # kis komponens kiszures (px/szelet)
+        self.plaque_hu_lo = 350.0  # also HU kuszob (kontraszttal telt lumen felett; a falra szukitve biztonsagos)
+        self.plaque_hu_hi = 3000.0  # felso HU kuszob (calcium/metal is bele)
+        self.plaque_min_cc = 3  # kis komponens kiszures (px/szelet)
         self.middle_row_uses_gt = False
         self.middle_row_overlay_visible = True
         self.zoom_factor = 1.0
@@ -515,7 +568,7 @@ class LabelMakerWindow(QMainWindow):
         self._autosave_timer.setSingleShot(True)
         self._autosave_timer.setInterval(1500)
         self._autosave_timer.timeout.connect(lambda: self.save_session(silent=True))
-        self._retry_timer = QTimer(self)                          # sikertelen mentes utani ujraprobalkozas
+        self._retry_timer = QTimer(self)  # sikertelen mentes utani ujraprobalkozas
         self._retry_timer.setSingleShot(True)
         self._retry_timer.setInterval(10000)
         self._retry_timer.timeout.connect(lambda: self.save_session(silent=True))
@@ -535,8 +588,12 @@ class LabelMakerWindow(QMainWindow):
     def eventFilter(self, watched, event) -> bool:  # noqa: ANN001
         # A szelet-szam / Brush doboz szoveges szerkeszto: a Ctrl+V-t (szoveg-beillesztes) elnyelne, igy a cimke-masolas nem futott le, amig a fokusz a dobozban volt.
         # A ShortcutOverride-ot nem fogadjuk el -> a Ctrl+V / Ctrl+Shift+V ablak-gyorsbillentyu (cimke masolasa a szomszedos szeletre) ott is mukodik.
-        if (event.type() == QEvent.Type.ShortcutOverride and event.key() == Qt.Key.Key_V
-                and (event.modifiers() & Qt.KeyboardModifier.ControlModifier) and watched in getattr(self, "_paste_passthrough", ())):
+        if (
+            event.type() == QEvent.Type.ShortcutOverride
+            and event.key() == Qt.Key.Key_V
+            and (event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+            and watched in getattr(self, "_paste_passthrough", ())
+        ):
             event.ignore()
             return True
         if event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_W:
@@ -571,15 +628,19 @@ class LabelMakerWindow(QMainWindow):
         self.thrombus_action = QAction("Thrombus prediction: ON", self)
         self.thrombus_action.setCheckable(True)
         self.thrombus_action.setChecked(True)
-        self.thrombus_action.setToolTip("AUTOMATIKUS thrombus pre-label (AAE) ON/OFF. OFF: csak az automatikus elojeloles kapcsol ki.\n"
-                                        "A thrombus KEZI rajzolasa / torlese / masolasa, a korabban javitott thrombus megjelenitese, mentese es exportja mindig mukodik.\n"
-                                        "ON: az elojeloles lefut a nem szerkesztett / nem jovahagyott szeleteken (nem ground truth); a kezi javitasokat sosem irja felul.")
+        self.thrombus_action.setToolTip(
+            "AUTOMATIKUS thrombus pre-label (AAE) ON/OFF. OFF: csak az automatikus elojeloles kapcsol ki.\n"
+            "A thrombus KEZI rajzolasa / torlese / masolasa, a korabban javitott thrombus megjelenitese, mentese es exportja mindig mukodik.\n"
+            "ON: az elojeloles lefut a nem szerkesztett / nem jovahagyott szeleteken (nem ground truth); a kezi javitasokat sosem irja felul."
+        )
         self.thrombus_action.toggled.connect(self.set_thrombus_enabled)
         toolbar.addAction(self.thrombus_action)
 
         toolbar.addSeparator()
         save_as = QAction("Save Mask… (Ctrl+S)", self)
-        save_as.setToolTip("Maszk mentese: fajlnev es hely valaszthato (Ctrl+S). A hattér-munkamenet automatikusan is mentodik.")
+        save_as.setToolTip(
+            "Maszk mentese: fajlnev es hely valaszthato (Ctrl+S). A hattér-munkamenet automatikusan is mentodik."
+        )
         save_as.triggered.connect(self.save_as)
         toolbar.addAction(save_as)
 
@@ -589,7 +650,9 @@ class LabelMakerWindow(QMainWindow):
         toolbar.addAction(load_mask)
 
         export_reviewed = QAction("Export Reviewed…", self)
-        export_reviewed.setToolTip("KIZAROLAG a reviewed szeletek exportalasa referencia-GT-kent (a munkamenetet nem erinti)")
+        export_reviewed.setToolTip(
+            "KIZAROLAG a reviewed szeletek exportalasa referencia-GT-kent (a munkamenetet nem erinti)"
+        )
         export_reviewed.triggered.connect(self.export_reviewed_only)
         toolbar.addAction(export_reviewed)
 
@@ -663,15 +726,21 @@ class LabelMakerWindow(QMainWindow):
         image_controls.addWidget(self.window_combo)
         image_controls.addWidget(QLabel("WL"))
         self.wl_spin = QDoubleSpinBox()
-        self.wl_spin.setRange(-1024.0, 3071.0); self.wl_spin.setDecimals(0); self.wl_spin.setSingleStep(10.0)
-        self.wl_spin.setValue(self.win_center); self.wl_spin.setFixedWidth(88)
+        self.wl_spin.setRange(-1024.0, 3071.0)
+        self.wl_spin.setDecimals(0)
+        self.wl_spin.setSingleStep(10.0)
+        self.wl_spin.setValue(self.win_center)
+        self.wl_spin.setFixedWidth(88)
         self.wl_spin.valueChanged.connect(self._set_win_center)
         self._add_delayed_tooltip(self.wl_spin, "Window Level / Center (HU)")
         image_controls.addWidget(self.wl_spin)
         image_controls.addWidget(QLabel("WW"))
         self.ww_spin = QDoubleSpinBox()
-        self.ww_spin.setRange(1.0, 4000.0); self.ww_spin.setDecimals(0); self.ww_spin.setSingleStep(10.0)
-        self.ww_spin.setValue(self.win_width); self.ww_spin.setFixedWidth(88)
+        self.ww_spin.setRange(1.0, 4000.0)
+        self.ww_spin.setDecimals(0)
+        self.ww_spin.setSingleStep(10.0)
+        self.ww_spin.setValue(self.win_width)
+        self.ww_spin.setFixedWidth(88)
         self.ww_spin.valueChanged.connect(self._set_win_width)
         self._add_delayed_tooltip(self.ww_spin, "Window Width (HU)")
         image_controls.addWidget(self.ww_spin)
@@ -742,7 +811,7 @@ class LabelMakerWindow(QMainWindow):
         controls.setSpacing(6)
         self.slice_slider = QSlider(Qt.Orientation.Horizontal)
         self.slice_slider.setEnabled(False)
-        self.slice_slider.setMinimumWidth(160)          # szuk ablakban ne nyomodjon ossze pontta
+        self.slice_slider.setMinimumWidth(160)  # szuk ablakban ne nyomodjon ossze pontta
         self.slice_slider.valueChanged.connect(self.set_slice)
 
         self.slice_spin = QSpinBox()
@@ -780,24 +849,31 @@ class LabelMakerWindow(QMainWindow):
         self.class_one_button.clicked.connect(lambda: self._set_annotation_class(1))
         self.class_two_button.clicked.connect(lambda: self._set_annotation_class(2))
         self._add_delayed_tooltip(self.class_one_button, "Annotate lumen class\nShortcut: Q switches class")
-        self._add_delayed_tooltip(self.class_two_button, "Annotate wall class (the active label is always drawn on top)\nShortcut: Q switches class")
+        self._add_delayed_tooltip(
+            self.class_two_button,
+            "Annotate wall class (the active label is always drawn on top)\nShortcut: Q switches class",
+        )
         self.class_four_button = QPushButton("Thrombus")
         self.class_four_button.setCheckable(True)
         self.class_four_button.setStyleSheet("QPushButton:checked { background: #a040d0; color: white; }")
         self.class_group.addButton(self.class_four_button, 4)
         self.class_four_button.clicked.connect(lambda: self._set_annotation_class(4))
-        self._add_delayed_tooltip(self.class_four_button,
-                                  "Thrombus label (the active label is always drawn on top of lumen / wall).\n"
-                                  "Draw: add, Erase: remove thrombus only. Shortcut: T")
+        self._add_delayed_tooltip(
+            self.class_four_button,
+            "Thrombus label (the active label is always drawn on top of lumen / wall).\n"
+            "Draw: add, Erase: remove thrombus only. Shortcut: T",
+        )
         self.class_five_button = QPushButton("Periaortic")
         self.class_five_button.setCheckable(True)
         self.class_five_button.setStyleSheet("QPushButton:checked { background: #1f8fd6; color: white; }")
         self.class_group.addButton(self.class_five_button, 5)
         self.class_five_button.clicked.connect(lambda: self._set_annotation_class(5))
-        self._add_delayed_tooltip(self.class_five_button,
-                                  "Periaortic label: MANUAL marking of a periaortic abnormality (no model prediction).\n"
-                                  "Independent layer: it never overwrites, and is never overwritten by, lumen / wall / thrombus.\n"
-                                  "Draw: add, Erase: remove periaortic only. Shortcut: P")
+        self._add_delayed_tooltip(
+            self.class_five_button,
+            "Periaortic label: MANUAL marking of a periaortic abnormality (no model prediction).\n"
+            "Independent layer: it never overwrites, and is never overwritten by, lumen / wall / thrombus.\n"
+            "Draw: add, Erase: remove periaortic only. Shortcut: P",
+        )
 
         self.brush_spin = QSpinBox()
         self.brush_spin.setRange(1, 80)
@@ -815,17 +891,13 @@ class LabelMakerWindow(QMainWindow):
         self.lumen_overlay_slider.setRange(0, 100)
         self.lumen_overlay_slider.setValue(int(round(self.class_overlay_alpha[1] * 100)))
         self.lumen_overlay_slider.setFixedWidth(60)
-        self.lumen_overlay_slider.valueChanged.connect(
-            lambda value: self._set_class_overlay_alpha(1, value)
-        )
+        self.lumen_overlay_slider.valueChanged.connect(lambda value: self._set_class_overlay_alpha(1, value))
 
         self.wall_overlay_slider = QSlider(Qt.Orientation.Horizontal)
         self.wall_overlay_slider.setRange(0, 100)
         self.wall_overlay_slider.setValue(int(round(self.class_overlay_alpha[2] * 100)))
         self.wall_overlay_slider.setFixedWidth(60)
-        self.wall_overlay_slider.valueChanged.connect(
-            lambda value: self._set_class_overlay_alpha(2, value)
-        )
+        self.wall_overlay_slider.valueChanged.connect(lambda value: self._set_class_overlay_alpha(2, value))
 
         self.thrombus_overlay_slider = QSlider(Qt.Orientation.Horizontal)
         self.thrombus_overlay_slider.setRange(0, 100)
@@ -864,7 +936,7 @@ class LabelMakerWindow(QMainWindow):
         controls.addWidget(self.draw_button)
         controls.addWidget(self.erase_button)
         controls.addSpacing(8)
-        mode_separator = QFrame()                                   # finom elvalaszto: Draw/Erase  |  cimkevalaszto gombok
+        mode_separator = QFrame()  # finom elvalaszto: Draw/Erase  |  cimkevalaszto gombok
         mode_separator.setFrameShape(QFrame.Shape.VLine)
         mode_separator.setFrameShadow(QFrame.Shadow.Sunken)
         controls.addWidget(mode_separator)
@@ -879,13 +951,17 @@ class LabelMakerWindow(QMainWindow):
         controls.addSpacing(6)
         controls.addWidget(self.save_unreviewed_gt_checkbox)
 
-        opacity_row = QHBoxLayout()                                 # masodik, keskeny sor: atlatszosagi csuszkak (Opacity, L, W, T, P)
+        opacity_row = QHBoxLayout()  # masodik, keskeny sor: atlatszosagi csuszkak (Opacity, L, W, T, P)
         opacity_row.setSpacing(6)
         opacity_row.addStretch(1)
         opacity_row.addWidget(QLabel("Opacity"))
         opacity_row.addWidget(self.global_overlay_slider)
-        for tag, slider in (("L", self.lumen_overlay_slider), ("W", self.wall_overlay_slider),
-                            ("T", self.thrombus_overlay_slider), ("P", self.periaortic_overlay_slider)):
+        for tag, slider in (
+            ("L", self.lumen_overlay_slider),
+            ("W", self.wall_overlay_slider),
+            ("T", self.thrombus_overlay_slider),
+            ("P", self.periaortic_overlay_slider),
+        ):
             opacity_row.addWidget(QLabel(tag))
             opacity_row.addWidget(slider)
 
@@ -907,10 +983,15 @@ class LabelMakerWindow(QMainWindow):
             panel.set_brush_radius(self.brush_radius)
         self._update_follow_indicator()
         self._sync_thrombus_ui()
-        self._paste_passthrough = [self.slice_spin, self.slice_spin.lineEdit(), self.brush_spin, self.brush_spin.lineEdit()]
+        self._paste_passthrough = [
+            self.slice_spin,
+            self.slice_spin.lineEdit(),
+            self.brush_spin,
+            self.brush_spin.lineEdit(),
+        ]
         for _edit in self._paste_passthrough:
             _edit.installEventFilter(self)
-        self._save_state_label = QLabel("")                         # a mentes allapota (Mentve ✓ / ⚠ sikertelen)
+        self._save_state_label = QLabel("")  # a mentes allapota (Mentve ✓ / ⚠ sikertelen)
         self.statusBar().addPermanentWidget(self._save_state_label)
         self._update_brush_cursor()
 
@@ -960,7 +1041,10 @@ class LabelMakerWindow(QMainWindow):
             ("Ctrl+Y", "Redo"),
             ("Ctrl+F", "Toggle follow-next-slice mode"),
             ("Ctrl+V", "Copy the ACTIVE label's mask (lumen / wall / thrombus / periaortic) to the NEXT slice"),
-            ("Ctrl+Shift+V", "Copy the ACTIVE label's mask (lumen / wall / thrombus / periaortic) to the PREVIOUS slice"),
+            (
+                "Ctrl+Shift+V",
+                "Copy the ACTIVE label's mask (lumen / wall / thrombus / periaortic) to the PREVIOUS slice",
+            ),
             ("Ctrl + mouse wheel", "Zoom all views"),
             ("W + mouse wheel", "Change brush size"),
             ("Mouse wheel", "Pan up/down when zoomed"),
@@ -974,7 +1058,7 @@ class LabelMakerWindow(QMainWindow):
         if path is None:
             return
         try:
-            self.open_image_path(path)                          # ugyanaz az egyseges ut, mint inditaskor
+            self.open_image_path(path)  # ugyanaz az egyseges ut, mint inditaskor
         except Exception as exc:
             self._error("Could not load image", str(exc))
 
@@ -988,10 +1072,12 @@ class LabelMakerWindow(QMainWindow):
         try:
             if path.name == UNI.NORM_NAME and path.with_name(UNI.HU_NAME).exists():
                 hu_p = path.with_name(UNI.HU_NAME)
-                hu = np.load(hu_p, mmap_mode="r"); nm = np.load(path, mmap_mode="r")
+                hu = np.load(hu_p, mmap_mode="r")
+                nm = np.load(path, mmap_mode="r")
                 meta = {}
                 if hu_p.with_suffix(".meta.json").exists():
                     import json as _json
+
                     meta = _json.loads(hu_p.with_suffix(".meta.json").read_text(encoding="utf-8"))
                 chk = UNI.check_hu(hu, meta)
                 if not chk["ok"]:
@@ -999,22 +1085,28 @@ class LabelMakerWindow(QMainWindow):
                 else:
                     eq = UNI.check_equivalent(hu, nm, tuple(meta.get("clip_hu", UNI.CLIP)))
                     if eq["ok"]:
-                        msgs.append("az image.npy helyett az image_hu.npy nyílt meg (egységes képbetöltési út; azonos rács, ellenőrizve)")
+                        msgs.append(
+                            "az image.npy helyett az image_hu.npy nyílt meg (egységes képbetöltési út; azonos rács, ellenőrizve)"
+                        )
                         path = hu_p
                     else:
                         conflict = True
-                        msgs.append("ELTÉRÉS: az image.npy és az image_hu.npy nem azonos rács (" + "; ".join(eq["reasons"]) + ") — a kért fájl nyílt meg, semmi nem lett átállítva")
+                        msgs.append(
+                            "ELTÉRÉS: az image.npy és az image_hu.npy nem azonos rács ("
+                            + "; ".join(eq["reasons"])
+                            + ") — a kért fájl nyílt meg, semmi nem lett átállítva"
+                        )
             if path.name == UNI.HU_NAME:
                 rep = UNI.unify_case(path)
                 msgs += rep["messages"]
                 conflict = conflict or rep["action"] == "conflict"
-        except Exception as exc:                                  # az atallitas hibaja ne akadalyozza a kep megnyitasat; a mentesek erintetlenek
+        except Exception as exc:  # az atallitas hibaja ne akadalyozza a kep megnyitasat; a mentesek erintetlenek
             msgs.append(f"kepvaltozat-ellenorzes hiba ({exc}) — nem allitottam at semmit")
         return path, msgs, conflict
 
     def open_image_path(self, path: Path, gt_path: Path | None = None) -> None:
         """Kep megnyitasa fajlutvonalbol (GUI-bol es inditaskor/teszthez is). Visszatolti a mentett munkamenetet."""
-        if not self._can_leave_current():                       # sikertelen mentes eseten (egyedul) megerosites kell a kepvaltashoz
+        if not self._can_leave_current():  # sikertelen mentes eseten (egyedul) megerosites kell a kepvaltashoz
             return
         path, unify_msgs, unify_conflict = self._unify_image_path(Path(path))
         self._pending_unify_msgs = unify_msgs
@@ -1030,29 +1122,39 @@ class LabelMakerWindow(QMainWindow):
             gt = _try_neighbor_mask(path, image.shape)
         self._open_loaded_image(path, image, gt, gt_path)
 
-    def _open_loaded_image(self, path: Path, image: np.ndarray, gt: np.ndarray | None, gt_path: Path | None = None) -> None:
-        self._flush_autosave()           # az elozo eset munkamenete ne vesszen el
+    def _open_loaded_image(
+        self, path: Path, image: np.ndarray, gt: np.ndarray | None, gt_path: Path | None = None
+    ) -> None:
+        self._flush_autosave()  # az elozo eset munkamenete ne vesszen el
         self.volume = VolumeData(image=image, gt=gt, image_path=path, gt_path=gt_path)
         self._init_manual_tracking()
         restored_msg = self._restore_session()
         aae_msg = self._load_aae_auto()
         if aae_msg:
             restored_msg = (restored_msg + "  |  " if restored_msg else "") + aae_msg
-        flag = self._session_thrombus_flag                        # mentett ON/OFF; ha nincs: ON, ha van AAE pre-label vagy mentett thrombus
+        flag = self._session_thrombus_flag  # mentett ON/OFF; ha nincs: ON, ha van AAE pre-label vagy mentett thrombus
         if flag is None:
-            flag = self.volume.aae is not None or (self.volume.thrombus is not None and bool(self.volume.thrombus.any()))
+            flag = self.volume.aae is not None or (
+                self.volume.thrombus is not None and bool(self.volume.thrombus.any())
+            )
         self.thrombus_enabled = bool(flag)
         self._sync_thrombus_ui()
-        self._detect_image_domain()      # HU vs normalizalt [0,1] a windowinghoz
+        self._detect_image_domain()  # HU vs normalizalt [0,1] a windowinghoz
         self._clear_history()
         self.slice_index = image.shape[0] // 2
         self._configure_slice_controls()
         self.run_prediction(silent=True)
-        self._maybe_run_thrombus_prelabel(force=False)            # ON + van AAE: thrombus pre-label (a mentett reteg / jovahagyott szeletek erintetlenek)
+        self._maybe_run_thrombus_prelabel(
+            force=False
+        )  # ON + van AAE: thrombus pre-label (a mentett reteg / jovahagyott szeletek erintetlenek)
         self.refresh()
         extra = "  |  ".join(getattr(self, "_pending_unify_msgs", []) or [])
         self._pending_unify_msgs = []
-        self.statusBar().showMessage(f"Loaded image: {path}" + (f"  |  {restored_msg}" if restored_msg else "") + (f"  |  {extra}" if extra else ""))
+        self.statusBar().showMessage(
+            f"Loaded image: {path}"
+            + (f"  |  {restored_msg}" if restored_msg else "")
+            + (f"  |  {extra}" if extra else "")
+        )
 
     def load_gt(self) -> None:
         if self.volume is None:
@@ -1095,7 +1197,9 @@ class LabelMakerWindow(QMainWindow):
                 unreviewed = ~self.volume.edited_slices if self.volume.edited_slices is not None else slice(None)
                 self.volume.manual_mask[unreviewed] = self.volume.prediction[unreviewed]
             if not silent:
-                self._maybe_run_thrombus_prelabel(force=True)     # uj predikcio -> a thrombus pre-label a nem jovahagyott szeleteken frissul
+                self._maybe_run_thrombus_prelabel(
+                    force=True
+                )  # uj predikcio -> a thrombus pre-label a nem jovahagyott szeleteken frissul
             self.refresh()
         except Exception as exc:
             self.volume.prediction = np.zeros(self.volume.image.shape, dtype=np.uint8)
@@ -1133,7 +1237,9 @@ class LabelMakerWindow(QMainWindow):
                 self.volume.image,
                 {"region": region, "lumen": lumen, "is_hu": True, "hu_clip": self._hu_clip},
                 method="hu_threshold",
-                hu_lo=self.plaque_hu_lo, hu_hi=self.plaque_hu_hi, min_cc=self.plaque_min_cc,
+                hu_lo=self.plaque_hu_lo,
+                hu_hi=self.plaque_hu_hi,
+                min_cc=self.plaque_min_cc,
             )
         except Exception as exc:
             self._error("Plaque init hiba", str(exc))
@@ -1166,18 +1272,23 @@ class LabelMakerWindow(QMainWindow):
         before_edited = {int(z): self._is_edited(int(z)) for z in affected}
         for z in affected:
             sl = mm[z]
-            sl[(sl == 3) & region[z]] = 2          # elozo plaque vissza fal-nak a regioban (tiszta re-run)
-            paint = cand[z] & (sl != 1)            # a LUMENT (1) sosem irjuk felul
+            sl[(sl == 3) & region[z]] = 2  # elozo plaque vissza fal-nak a regioban (tiszta re-run)
+            paint = cand[z] & (sl != 1)  # a LUMENT (1) sosem irjuk felul
             sl[paint] = 3
             self.volume.edited_slices[z] = True
         after = {int(z): mm[z].copy() for z in affected}
         after_edited = {int(z): True for z in affected}
         auto = self._auto_approve_edits([int(z) for z in affected])
-        self.undo_stack.append({
-            "auto_approved": auto,
-            "slices": [int(z) for z in affected], "before": before, "after": after,
-            "before_edited": before_edited, "after_edited": after_edited,
-        })
+        self.undo_stack.append(
+            {
+                "auto_approved": auto,
+                "slices": [int(z) for z in affected],
+                "before": before,
+                "after": after,
+                "before_edited": before_edited,
+                "after_edited": after_edited,
+            }
+        )
         self.redo_stack.clear()
         self._update_history_actions()
         self.refresh()
@@ -1270,7 +1381,9 @@ class LabelMakerWindow(QMainWindow):
         m = self.volume.manual_mask[z]
         if self.volume.thrombus is not None and self.volume.thrombus[z].any() and self._thrombus_shown(z):
             m = m.astype(np.uint8) + 4 * (self.volume.thrombus[z] > 0).astype(np.uint8)
-        if self.volume.periaortic is not None and self.volume.periaortic[z].any():       # periaortic: +16 (reteg nelkuli regi hash valtozatlan)
+        if (
+            self.volume.periaortic is not None and self.volume.periaortic[z].any()
+        ):  # periaortic: +16 (reteg nelkuli regi hash valtozatlan)
             m = m.astype(np.uint8) + 16 * (self.volume.periaortic[z] > 0).astype(np.uint8)
         return m
 
@@ -1295,7 +1408,13 @@ class LabelMakerWindow(QMainWindow):
 
     def _effective_thrombus_slice(self, z: int) -> np.ndarray | None:
         """A megjelenitett / mentett thrombus: a reteg ∩ a JELENLEGI fal-regio (nested invarians). A kezi szeleteken mindig; az automatikus jelolt csak ON-nal."""
-        if self.volume is None or self.volume.thrombus is None or z < 0 or z >= self.volume.depth or not self._thrombus_shown(z):
+        if (
+            self.volume is None
+            or self.volume.thrombus is None
+            or z < 0
+            or z >= self.volume.depth
+            or not self._thrombus_shown(z)
+        ):
             return None
         t = self.volume.thrombus[z] > 0
         if not t.any():
@@ -1358,7 +1477,9 @@ class LabelMakerWindow(QMainWindow):
             self.thrombus_action.setChecked(on)
             self.thrombus_action.setText(f"Thrombus prediction: {'ON' if on else 'OFF'}")
             self.thrombus_action.blockSignals(False)
-        if hasattr(self, "class_four_button"):                    # a kezi thrombus-szerkesztes a kapcsolotol FUGGETLEN: a gomb mindig latszik / hasznalhato
+        if hasattr(
+            self, "class_four_button"
+        ):  # a kezi thrombus-szerkesztes a kapcsolotol FUGGETLEN: a gomb mindig latszik / hasznalhato
             self.class_four_button.setVisible(True)
             self.class_four_button.setEnabled(True)
         if hasattr(self, "thrombus_overlay_slider"):
@@ -1375,8 +1496,8 @@ class LabelMakerWindow(QMainWindow):
         if self.volume is None or not changed:
             return
         if on:
-            if self.volume.thrombus is None:                       # a mentett reteg visszahozasa (ha van)
-                for d in (self.session_dirs or []):
+            if self.volume.thrombus is None:  # a mentett reteg visszahozasa (ha van)
+                for d in self.session_dirs or []:
                     th = TC.load_layer(d, self.volume.image.shape)
                     if th is not None:
                         self.volume.thrombus = th
@@ -1384,13 +1505,19 @@ class LabelMakerWindow(QMainWindow):
                         break
             self._maybe_run_thrombus_prelabel(force=True)
             if self.volume.aae is None:
-                self.statusBar().showMessage("Thrombus: ON — ehhez az esethez nincs AAE pre-label, a thrombus kézzel rajzolható (T).")
+                self.statusBar().showMessage(
+                    "Thrombus: ON — ehhez az esethez nincs AAE pre-label, a thrombus kézzel rajzolható (T)."
+                )
             else:
-                self.statusBar().showMessage("Thrombus: ON — pre-label kész a nem jóváhagyott szeleteken (nem ground truth). A jóváhagyott szeletek érintetlenek.")
+                self.statusBar().showMessage(
+                    "Thrombus: ON — pre-label kész a nem jóváhagyott szeleteken (nem ground truth). A jóváhagyott szeletek érintetlenek."
+                )
         else:
-            self.statusBar().showMessage("Thrombus pre-label: OFF — csak az automatikus előjelölés kikapcsolva; a thrombus kézi rajzolása, törlése, másolása és mentése működik.")
+            self.statusBar().showMessage(
+                "Thrombus pre-label: OFF — csak az automatikus előjelölés kikapcsolva; a thrombus kézi rajzolása, törlése, másolása és mentése működik."
+            )
         if self.review is not None:
-            self.review._log("thrombus_enabled", None, enabled=on)    # esemeny: a beallitas a munkamenetbe is mentodik
+            self.review._log("thrombus_enabled", None, enabled=on)  # esemeny: a beallitas a munkamenetbe is mentodik
         self._autosave_timer.start()
         self.refresh()
 
@@ -1432,8 +1559,14 @@ class LabelMakerWindow(QMainWindow):
             self.volume.thrombus[z] = cand[z]
         changed = [z for z in before if not np.array_equal(before[z], self.volume.thrombus[z])]
         if changed:
-            self.undo_stack.append({"type": "thrombus_init", "slices": changed,
-                                    "t_before": {z: before[z] for z in changed}, "t_after": {z: self.volume.thrombus[z].copy() for z in changed}})
+            self.undo_stack.append(
+                {
+                    "type": "thrombus_init",
+                    "slices": changed,
+                    "t_before": {z: before[z] for z in changed},
+                    "t_after": {z: self.volume.thrombus[z].copy() for z in changed},
+                }
+            )
             self.redo_stack.clear()
             self._update_history_actions()
         self.thrombus_report = rep
@@ -1445,14 +1578,21 @@ class LabelMakerWindow(QMainWindow):
         """thrombus_meta.json: ON/OFF allapot + a pre-label konfiguracioja (a thrombus_mask.npy-t a ReviewState.save_session irja, csak ON eseten)."""
         try:
             import json as _json
-            doc = {"enabled": bool(self.thrombus_enabled),
-                   "status": "A thrombus-reteg AUTOMATIKUS pre-label + kezi javitasok; csak a reviewed szeletek tekinthetok jovahagyottnak. NEM ground truth.",
-                   "params": self.thrombus_params.to_dict(),
-                   "aae_dir": str(self.volume.aae_dir) if (self.volume is not None and self.volume.aae_dir) else None,
-                   "aae_meta": {k: ((self.volume.aae_meta or {}).get(k) if self.volume is not None else None)
-                                for k in ("model", "checkpoint", "input_series_key", "created", "aae_labels_md5")},
-                   "label_priority_on_save": "lumen > plaque > thrombus > wall (kombinalt terkep: lumen 1, wall 2, plaque 3, thrombus 4); a periaortic kulon, atfedhet reteg"}
-            (Path(d) / TC.THROMBUS_META).write_text(_json.dumps(doc, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
+
+            doc = {
+                "enabled": bool(self.thrombus_enabled),
+                "status": "A thrombus-reteg AUTOMATIKUS pre-label + kezi javitasok; csak a reviewed szeletek tekinthetok jovahagyottnak. NEM ground truth.",
+                "params": self.thrombus_params.to_dict(),
+                "aae_dir": str(self.volume.aae_dir) if (self.volume is not None and self.volume.aae_dir) else None,
+                "aae_meta": {
+                    k: ((self.volume.aae_meta or {}).get(k) if self.volume is not None else None)
+                    for k in ("model", "checkpoint", "input_series_key", "created", "aae_labels_md5")
+                },
+                "label_priority_on_save": "lumen > plaque > thrombus > wall (kombinalt terkep: lumen 1, wall 2, plaque 3, thrombus 4); a periaortic kulon, atfedhet reteg",
+            }
+            (Path(d) / TC.THROMBUS_META).write_text(
+                _json.dumps(doc, indent=1, ensure_ascii=False, default=str), encoding="utf-8"
+            )
         except Exception as exc:
             print(f"[label_maker] thrombus-meta mentesi hiba: {exc}")
 
@@ -1530,9 +1670,12 @@ class LabelMakerWindow(QMainWindow):
         z = self.slice_index
         if self._is_approved(z):
             answer = QMessageBox.question(
-                self, "Jóváhagyás visszavonása",
+                self,
+                "Jóváhagyás visszavonása",
                 f"A(z) {z + 1}. szelet jóváhagyását (reviewed) visszavonod?\nA maszk tartalma megmarad, csak a jóváhagyás törlődik.",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
             if answer != QMessageBox.StandardButton.Yes:
                 self._update_review_ui()
                 return
@@ -1541,13 +1684,20 @@ class LabelMakerWindow(QMainWindow):
             self.refresh()
             self.statusBar().showMessage(f"Szelet {z + 1}: jóváhagyás visszavonva.")
             return
-        content = self.volume.manual_mask[z] if (self._is_edited(z) and self.volume.manual_mask is not None)             else _safe_slice(self._edit_base_volume(), z)
+        content = (
+            self.volume.manual_mask[z]
+            if (self._is_edited(z) and self.volume.manual_mask is not None)
+            else _safe_slice(self._edit_base_volume(), z)
+        )
         if content is None or not np.any(content):
             answer = QMessageBox.question(
-                self, "Üres maszk jóváhagyása",
+                self,
+                "Üres maszk jóváhagyása",
                 f"A(z) {z + 1}. szelet jóváhagyandó maszkja ÜRES (nincs rajta lumen/fal/plaque).\n"
                 "Ha nincs modell betöltve és nincs GT, a szelet üresként kerülne a referencia-adatba.\nBiztosan jóváhagyod?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
             if answer != QMessageBox.StandardButton.Yes:
                 self._update_review_ui()
                 return
@@ -1562,9 +1712,13 @@ class LabelMakerWindow(QMainWindow):
         self._ensure_manual_slice(z)
         assert self.volume.manual_mask is not None
         if not self._is_edited(z):
-            shown = _safe_slice(self._edit_base_volume(), z)   # ugyanaz a forras, ahonnan a szerkesztes indulna (predikcio / GT)
+            shown = _safe_slice(
+                self._edit_base_volume(), z
+            )  # ugyanaz a forras, ahonnan a szerkesztes indulna (predikcio / GT)
             self.volume.manual_mask[z] = (
-                np.zeros_like(self.volume.manual_mask[z], dtype=np.uint8) if shown is None else shown.astype(np.uint8, copy=True)
+                np.zeros_like(self.volume.manual_mask[z], dtype=np.uint8)
+                if shown is None
+                else shown.astype(np.uint8, copy=True)
             )
         self.review.approve(z, self._review_content(z))
 
@@ -1576,10 +1730,13 @@ class LabelMakerWindow(QMainWindow):
             self.statusBar().showMessage("Nincs szerkesztett, meg nem jovahagyott szelet.")
             return
         answer = QMessageBox.question(
-            self, "Összes szerkesztett szelet jóváhagyása",
+            self,
+            "Összes szerkesztett szelet jóváhagyása",
             f"{len(todo)} szerkesztett, még nem jóváhagyott szeletet hagysz jóvá (reviewed).\n"
             "Csak akkor folytasd, ha mindegyiket ténylegesen átnézted.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
         if answer != QMessageBox.StandardButton.Yes:
             return
         for z in todo:
@@ -1593,7 +1750,9 @@ class LabelMakerWindow(QMainWindow):
         if self.volume is None or self.review is None:
             return ""
         try:
-            dirs, st, mask, msg, layers = LMR.find_session_ex(self.volume.image_path, self.volume.image.shape, self.review.image_fp)
+            dirs, st, mask, msg, layers = LMR.find_session_ex(
+                self.volume.image_path, self.volume.image.shape, self.review.image_fp
+            )
         except Exception as exc:
             return f"munkamenet-keresesi hiba: {exc}"
         self.session_dirs = dirs
@@ -1607,21 +1766,28 @@ class LabelMakerWindow(QMainWindow):
             else:
                 self.volume.manual_mask = None
             self.session_dir_used = dirs[0]
-            if layers.get("periaortic") is not None:                # a mentett periaortic-reteg (regi mentesben nincs: ures reteg)
+            if layers.get("periaortic") is not None:  # a mentett periaortic-reteg (regi mentesben nincs: ures reteg)
                 self.volume.periaortic = (np.asarray(layers["periaortic"]) > 0).astype(np.uint8)
             if self.volume.manual_mask is None and st.edited.any():
                 self._ensure_manual_slice(0)
             self._session_thrombus_flag = None
-            try:                                                # a mentett ON/OFF allapot (thrombus_meta.json)
+            try:  # a mentett ON/OFF allapot (thrombus_meta.json)
                 import json as _json
+
                 mp = Path(dirs[0]) / TC.THROMBUS_META
                 if mp.exists():
                     f = _json.loads(mp.read_text(encoding="utf-8")).get("enabled")
                     self._session_thrombus_flag = None if f is None else bool(f)
             except Exception:
                 self._session_thrombus_flag = None
-            th = layers.get("thrombus") if layers.get("thrombus") is not None else TC.load_layer(dirs[0], self.volume.image.shape)
-            if th is not None:                                  # a mentett thrombus-reteg MINDIG visszatoltodik (kezi javitasok; OFF eseten csak a kezi szeletek latszanak)
+            th = (
+                layers.get("thrombus")
+                if layers.get("thrombus") is not None
+                else TC.load_layer(dirs[0], self.volume.image.shape)
+            )
+            if (
+                th is not None
+            ):  # a mentett thrombus-reteg MINDIG visszatoltodik (kezi javitasok; OFF eseten csak a kezi szeletek latszanak)
                 self.volume.thrombus = th
                 self._thrombus_initialized = True
         if msg:
@@ -1634,7 +1800,9 @@ class LabelMakerWindow(QMainWindow):
             if not silent:
                 self._error("Nothing to save", "Load an image volume before saving.")
             return False
-        if not (self.review.edited.any() or self.review.reviewed.any() or self.review.events):     # az automatikus pre-label ONMAGABAN nem hoz letre munkamenetet (csak tenyleges szerkesztes / jovahagyas / kapcsolo-valtas)
+        if not (
+            self.review.edited.any() or self.review.reviewed.any() or self.review.events
+        ):  # az automatikus pre-label ONMAGABAN nem hoz letre munkamenetet (csak tenyleges szerkesztes / jovahagyas / kapcsolo-valtas)
             if not silent:
                 self.statusBar().showMessage("Nincs mit menteni (nincs szerkesztett / jóváhagyott szelet).")
             return False
@@ -1643,8 +1811,9 @@ class LabelMakerWindow(QMainWindow):
         last_exc: Exception | None = None
         for d in dirs:
             try:
-                self.review.save_session(d, self.volume.manual_mask, thrombus=self._thrombus_for_save(),
-                                         periaortic=self.volume.periaortic)
+                self.review.save_session(
+                    d, self.volume.manual_mask, thrombus=self._thrombus_for_save(), periaortic=self.volume.periaortic
+                )
                 self._save_thrombus_meta(d)
                 self.session_dir_used = d
                 self.session_dirs = [d] + [x for x in dirs if x != d]
@@ -1652,12 +1821,13 @@ class LabelMakerWindow(QMainWindow):
                 self._update_review_ui()
                 if not silent:
                     self.statusBar().showMessage(
-                        f"Munkamenet mentve: {d}  |  jóváhagyott: {int(self.review.reviewed.sum())}, szerkesztett: {int(self.review.edited.sum())}")
+                        f"Munkamenet mentve: {d}  |  jóváhagyott: {int(self.review.reviewed.sum())}, szerkesztett: {int(self.review.edited.sum())}"
+                    )
                 return True
             except OSError as exc:
                 last_exc = exc
         self._set_save_state(False, str(last_exc))
-        self._retry_timer.start()                                  # sikertelen mentes: 10 mp mulva ujra (a modositas nem vesz el, amig a program fut)
+        self._retry_timer.start()  # sikertelen mentes: 10 mp mulva ujra (a modositas nem vesz el, amig a program fut)
         if not silent:
             self._error("Save failed", f"A munkamenet nem menthető: {last_exc}")
         else:
@@ -1669,7 +1839,7 @@ class LabelMakerWindow(QMainWindow):
         if self.volume is not None and self.review is not None:
             ok = self.save_session(silent=True)
             if not ok and not self._save_failed:
-                return True                                    # nincs mit menteni (nem hiba)
+                return True  # nincs mit menteni (nem hiba)
             return ok
         return True
 
@@ -1697,9 +1867,12 @@ class LabelMakerWindow(QMainWindow):
         if ok:
             return True
         answer = QMessageBox.question(
-            self, "A mentés sikertelen",
+            self,
+            "A mentés sikertelen",
             f"A munkamenet mentése nem sikerült:\n{self._last_save_detail}\n\nHa most továbblépsz, a legutóbbi módosítások elveszhetnek.\nBiztosan továbblépsz?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
         return answer == QMessageBox.StandardButton.Yes
 
     def closeEvent(self, event) -> None:  # noqa: ANN001
@@ -1728,6 +1901,7 @@ class LabelMakerWindow(QMainWindow):
         mask = _ensure_zyx(np.load(path, allow_pickle=False), "mask").astype(np.uint8)
         _check_shape(mask, self.volume.image, "saved mask")
         import json as _json
+
         status = None
         for cand in (path.with_name(LMR.STATUS_NAME), path.with_name(path.stem + "_review_status.json")):
             if cand.exists():
@@ -1738,8 +1912,9 @@ class LabelMakerWindow(QMainWindow):
                     status = None
         keep = self.review
         if status is not None and status.get("format") == LMR.STATUS_FORMAT:
-            if status.get("image_fingerprint_sha1") not in ("", None, keep.image_fp) or \
-                    list(status.get("image_shape") or []) not in ([], list(self.volume.image.shape)):
+            if status.get("image_fingerprint_sha1") not in ("", None, keep.image_fp) or list(
+                status.get("image_shape") or []
+            ) not in ([], list(self.volume.image.shape)):
                 raise ValueError("A mentett review-status MÁS képhez tartozik (shape/ujjlenyomat) - nem töltöm be.")
             st = LMR.ReviewState.from_dict(status, self.volume.depth)
             st.source = "session_import"
@@ -1748,7 +1923,12 @@ class LabelMakerWindow(QMainWindow):
             txt = path.with_name(path.stem + "_reviewed_slices.txt")
             st = LMR.import_legacy_mask(mask, txt if txt.exists() else None, self.volume.depth)
             msg = f"Betöltve (régi formátum): {int(st.reviewed.sum())} módosított szelet reviewed-ként."
-        st.case_id, st.image_name, st.image_shape, st.image_fp = keep.case_id, keep.image_name, keep.image_shape, keep.image_fp
+        st.case_id, st.image_name, st.image_shape, st.image_fp = (
+            keep.case_id,
+            keep.image_name,
+            keep.image_shape,
+            keep.image_fp,
+        )
         self.review = st
         self.volume.edited_slices = st.edited
         base = np.zeros(self.volume.image.shape, dtype=np.uint8)
@@ -1757,7 +1937,9 @@ class LabelMakerWindow(QMainWindow):
             base[idx] = mask[idx]
         self.volume.manual_mask = base
         th_msg = ""
-        if True:                                                # a mentett thrombus-reteg visszatoltese (a kezzel szerkesztett szeletekre) — a kapcsolotol fuggetlenul
+        if (
+            True
+        ):  # a mentett thrombus-reteg visszatoltese (a kezzel szerkesztett szeletekre) — a kapcsolotol fuggetlenul
             for cand in (path.with_name(path.stem + "_thrombus.npy"), path.with_name(TC.THROMBUS_NAME)):
                 if cand.exists():
                     try:
@@ -1768,13 +1950,13 @@ class LabelMakerWindow(QMainWindow):
                         self.volume.thrombus[:] = 0
                         if idx:
                             self.volume.thrombus[idx] = (th[idx] > 0).astype(np.uint8)
-                            LO.enforce_nesting(base, self.volume.thrombus)     # a thrombus a fal-regio resze
+                            LO.enforce_nesting(base, self.volume.thrombus)  # a thrombus a fal-regio resze
                         self._thrombus_initialized = False
                         th_msg = f"  |  thrombus betoltve ({cand.name})"
                         break
                     except Exception as exc:
                         th_msg = f"  |  thrombus nem toltheto ({exc})"
-        pa_msg = ""                                             # periaortic: regi (haromcimkes) mentesben nincs -> ures reteg (semmi mas nem valtozik)
+        pa_msg = ""  # periaortic: regi (haromcimkes) mentesben nincs -> ures reteg (semmi mas nem valtozik)
         self.volume.periaortic = None
         for cand in (path.with_name(path.stem + "_periaortic.npy"), path.with_name(LMR.PERIAORTIC_NAME)):
             if cand.exists():
@@ -1790,7 +1972,9 @@ class LabelMakerWindow(QMainWindow):
                     pa_msg = f"  |  periaortic nem tölthető ({exc})"
         th_msg += pa_msg
         self._clear_history()
-        self._maybe_run_thrombus_prelabel(force=True)           # a nem jovahagyott szeleteken a pre-label (a jovahagyottakat nem irja felul)
+        self._maybe_run_thrombus_prelabel(
+            force=True
+        )  # a nem jovahagyott szeleteken a pre-label (a jovahagyottakat nem irja felul)
         self._flush_autosave()
         self.refresh()
         self.statusBar().showMessage(msg + th_msg)
@@ -1802,8 +1986,11 @@ class LabelMakerWindow(QMainWindow):
             self._error("Nincs mit exportálni", "Nincs jóváhagyott (reviewed) szelet.")
             return
         if not self.review.reviewed.any():
-            self._error("Nincs jóváhagyott szelet", "Egyetlen szelet sincs reviewed állapotban - nincs mit exportálni.\n"
-                        "Jelöld meg a szeleteket a 'Mark slice reviewed' gombbal (Ctrl+R).")
+            self._error(
+                "Nincs jóváhagyott szelet",
+                "Egyetlen szelet sincs reviewed állapotban - nincs mit exportálni.\n"
+                "Jelöld meg a szeleteket a 'Mark slice reviewed' gombbal (Ctrl+R).",
+            )
             return
         self._flush_autosave()
         start = str(self.session_dir_used.parent if self.session_dir_used else Path.cwd())
@@ -1816,19 +2003,32 @@ class LabelMakerWindow(QMainWindow):
             self._error("Export failed", str(exc))
             return
         QMessageBox.information(
-            self, "Reviewed-only export kész",
+            self,
+            "Reviewed-only export kész",
             f"{summary['n_reviewed']} jóváhagyott szelet exportálva ({summary['depth']} szeletből).\n"
             f"Mappa: {summary['out_dir']}\n\n"
             f"Jóváhagyás után módosított szelet: {summary['n_modified_since_approval']}\n"
-            f"Szerkesztett, de NEM exportált (nem jóváhagyott) szelet: {len(summary['unreviewed_edited_slices_not_exported'])}")
+            f"Szerkesztett, de NEM exportált (nem jóváhagyott) szelet: {len(summary['unreviewed_edited_slices_not_exported'])}",
+        )
 
     def export_reviewed_to(self, folder: Path) -> dict:
         assert self.volume is not None and self.review is not None and self.volume.manual_mask is not None
-        return LMR.export_reviewed_only(self.review, self.volume.manual_mask, folder, self.review.case_id,
-                                        label_legend={0: "background", 1: "lumen", 2: "wall_thrombus", 3: "plaque", 5: "periaortic (kulon 0/1 reteg: *_periaortic.npy; nem resze a cimketerkepnek)",
-                                                      4: "thrombus (kulon reteg, a fal-regioba agyazott; csak a *_labels_with_thrombus.npy-ban)"},
-                                        thrombus=(self._effective_thrombus_volume() if self._thrombus_any() else None),
-                                        periaortic=(self.volume.periaortic if self.volume.periaortic is not None else None))
+        return LMR.export_reviewed_only(
+            self.review,
+            self.volume.manual_mask,
+            folder,
+            self.review.case_id,
+            label_legend={
+                0: "background",
+                1: "lumen",
+                2: "wall_thrombus",
+                3: "plaque",
+                5: "periaortic (kulon 0/1 reteg: *_periaortic.npy; nem resze a cimketerkepnek)",
+                4: "thrombus (kulon reteg, a fal-regioba agyazott; csak a *_labels_with_thrombus.npy-ban)",
+            },
+            thrombus=(self._effective_thrombus_volume() if self._thrombus_any() else None),
+            periaortic=(self.volume.periaortic if self.volume.periaortic is not None else None),
+        )
 
     def _edited_indices(self) -> list[int]:
         """A manualisan modositott (reviewed) szeletek 0-alapu indexei."""
@@ -1849,10 +2049,13 @@ class LabelMakerWindow(QMainWindow):
             return
 
         reviewed = self._edited_indices()
-        full_mode = self.save_unreviewed_gt_checkbox.isChecked()   # bekapcsolva: teljes kotet (a tobbin GT)
+        full_mode = self.save_unreviewed_gt_checkbox.isChecked()  # bekapcsolva: teljes kotet (a tobbin GT)
 
         if not reviewed and not full_mode:
-            self._error("Nincs reviewed szelet", "Egyetlen szeletet sem módosítottál / jóváhagytál (nincs reviewed szelet),\nígy nincs mit menteni.")
+            self._error(
+                "Nincs reviewed szelet",
+                "Egyetlen szeletet sem módosítottál / jóváhagytál (nincs reviewed szelet),\nígy nincs mit menteni.",
+            )
             return
 
         if full_mode:
@@ -1886,25 +2089,29 @@ class LabelMakerWindow(QMainWindow):
             out_path = out_path.with_suffix(".npy")
         try:
             np.save(out_path, annotation.astype(np.uint8))
-            if self._thrombus_any():                                      # a thrombus KULON fajlba (a lumen/fal maszk valtozatlan)
+            if self._thrombus_any():  # a thrombus KULON fajlba (a lumen/fal maszk valtozatlan)
                 th_eff = self._effective_thrombus_volume()
                 th_out = np.zeros_like(th_eff) if not full_mode else th_eff.copy()
                 if not full_mode:
                     for z in reviewed:
                         th_out[z] = th_eff[z]
                 np.save(out_path.with_name(out_path.stem + "_thrombus.npy"), th_out.astype(np.uint8))
-            if self.volume.periaortic is not None and self.volume.periaortic.any():     # a periaortic KULON fajlba (a lumen/fal maszk valtozatlan)
+            if (
+                self.volume.periaortic is not None and self.volume.periaortic.any()
+            ):  # a periaortic KULON fajlba (a lumen/fal maszk valtozatlan)
                 pa_out = self.volume.periaortic.copy() if full_mode else np.zeros_like(self.volume.periaortic)
                 if not full_mode:
                     for z in reviewed:
                         pa_out[z] = self.volume.periaortic[z]
                 np.save(out_path.with_name(out_path.stem + "_periaortic.npy"), (pa_out > 0).astype(np.uint8))
             txt_path = self._write_reviewed_txt(out_path, reviewed, int(annotation.shape[0]), full_mode)
-            if self.review is not None:                                   # a mentett maszk melle a review-status is
+            if self.review is not None:  # a mentett maszk melle a review-status is
                 import json as _json
+
                 status = self.review.to_dict(self.volume.manual_mask)
                 out_path.with_name(out_path.stem + "_review_status.json").write_text(
-                    _json.dumps(status, indent=1, ensure_ascii=False), encoding="utf-8")
+                    _json.dumps(status, indent=1, ensure_ascii=False), encoding="utf-8"
+                )
         except Exception as exc:
             self._error("Save failed", str(exc))
             return
@@ -1939,7 +2146,9 @@ class LabelMakerWindow(QMainWindow):
         src = self.slice_index
         dst = src + (1 if direction >= 0 else -1)
         if not (0 <= dst < self.volume.depth):
-            self.statusBar().showMessage("Nincs " + ("következő" if dst > src else "előző") + " szelet, ahová másolni lehetne.")
+            self.statusBar().showMessage(
+                "Nincs " + ("következő" if dst > src else "előző") + " szelet, ahová másolni lehetne."
+            )
             return
         name = LO.NAMES.get(label, "label")
         src_mask = self._current_label_slice(src)
@@ -1947,16 +2156,21 @@ class LabelMakerWindow(QMainWindow):
             self.statusBar().showMessage("Nincs forrás-maszk a másoláshoz.")
             return
         src_mask = src_mask.astype(np.uint8, copy=True)
-        src_thr = (self.volume.thrombus[src].copy() if (self.volume.thrombus is not None and self._thrombus_shown(src)) else
-                   (np.zeros_like(src_mask) if self.volume.thrombus is not None else None))
+        src_thr = (
+            self.volume.thrombus[src].copy()
+            if (self.volume.thrombus is not None and self._thrombus_shown(src))
+            else (np.zeros_like(src_mask) if self.volume.thrombus is not None else None)
+        )
         was_edited = self._is_edited(dst)
         if not was_edited and not self.thrombus_enabled and self.volume.thrombus is not None:
-            self.volume.thrombus[dst] = 0                     # OFF: a celszelet rejtett automatikus jeloltje nem resze az annotacionak
+            self.volume.thrombus[dst] = 0  # OFF: a celszelet rejtett automatikus jeloltje nem resze az annotacionak
         self._ensure_manual_slice(dst)
         assert self.volume.manual_mask is not None and self.volume.edited_slices is not None
-        if not was_edited:                                       # a szerkesztes alapja a megjelenitett (predikcio / GT) tartalom, mint a begin_stroke-nal
+        if not was_edited:  # a szerkesztes alapja a megjelenitett (predikcio / GT) tartalom, mint a begin_stroke-nal
             base = _safe_slice(self._edit_base_volume(), dst)
-            self.volume.manual_mask[dst] = np.zeros_like(self.volume.manual_mask[dst]) if base is None else base.astype(np.uint8, copy=True)
+            self.volume.manual_mask[dst] = (
+                np.zeros_like(self.volume.manual_mask[dst]) if base is None else base.astype(np.uint8, copy=True)
+            )
         if label == 4 or self.volume.thrombus is not None:
             self._ensure_thrombus()
         assert label != 4 or self.volume.thrombus is not None
@@ -1968,19 +2182,31 @@ class LabelMakerWindow(QMainWindow):
         dst_thr = self.volume.thrombus[dst] if self.volume.thrombus is not None else None
         src_peri = self.volume.periaortic[src].copy() if self.volume.periaortic is not None else None
         dst_peri = self.volume.periaortic[dst] if self.volume.periaortic is not None else None
-        n = LO.paste_label(src_mask, src_thr, self.volume.manual_mask[dst], dst_thr, label, src_peri=src_peri, dst_peri=dst_peri)
+        n = LO.paste_label(
+            src_mask, src_thr, self.volume.manual_mask[dst], dst_thr, label, src_peri=src_peri, dst_peri=dst_peri
+        )
         self.volume.edited_slices[dst] = True
         auto = self._auto_approve_edits([dst])
-        self.undo_stack.append({
-            "slices": [dst], "before": {dst: before}, "after": {dst: self.volume.manual_mask[dst].copy()},
-            "auto_approved": auto, "before_edited": {dst: was_edited}, "after_edited": {dst: True},
-            "t_before": {dst: before_th}, "t_after": {dst: self._thrombus_slice_copy(dst)},
-            "p_before": {dst: before_pa}, "p_after": {dst: self._periaortic_slice_copy(dst)},
-        })
+        self.undo_stack.append(
+            {
+                "slices": [dst],
+                "before": {dst: before},
+                "after": {dst: self.volume.manual_mask[dst].copy()},
+                "auto_approved": auto,
+                "before_edited": {dst: was_edited},
+                "after_edited": {dst: True},
+                "t_before": {dst: before_th},
+                "t_after": {dst: self._thrombus_slice_copy(dst)},
+                "p_before": {dst: before_pa},
+                "p_after": {dst: self._periaortic_slice_copy(dst)},
+            }
+        )
         self.redo_stack.clear()
         self._update_history_actions()
         self.refresh()
-        self.statusBar().showMessage(f"{name.capitalize()}: a(z) {src + 1}. szelet maszkja átmásolva a(z) {dst + 1}. szeletre ({n} pixel). Undo: Ctrl+Z.")
+        self.statusBar().showMessage(
+            f"{name.capitalize()}: a(z) {src + 1}. szelet maszkja átmásolva a(z) {dst + 1}. szeletre ({n} pixel). Undo: Ctrl+Z."
+        )
 
     def set_slice(self, index: int) -> None:
         if self.volume is None:
@@ -2009,7 +2235,7 @@ class LabelMakerWindow(QMainWindow):
         self.slice_label.setText(f"Slice: {self.slice_index + 1} / {self.volume.depth}")
         self._update_review_ui()
         columns = [self.slice_index - 1, self.slice_index, self.slice_index + 1]
-        window = self._native_window()   # CT-ablak a kep sajat egysegeiben (None -> auto)
+        window = self._native_window()  # CT-ablak a kep sajat egysegeiben (None -> auto)
 
         for col, z in enumerate(columns):
             image_slice = _safe_slice(self.volume.image, z)
@@ -2073,7 +2299,7 @@ class LabelMakerWindow(QMainWindow):
         self._stroke_painted = True
         draw = self.edit_mode == "draw"
         rr = int(self.brush_radius)
-        yy, xx = np.ogrid[-rr: rr + 1, -rr: rr + 1]
+        yy, xx = np.ogrid[-rr : rr + 1, -rr : rr + 1]
         disk = (xx * xx + yy * yy) <= rr * rr
         for z in targets:
             mask = self.volume.manual_mask[z]
@@ -2082,9 +2308,15 @@ class LabelMakerWindow(QMainWindow):
             y0, y1 = max(0, y - rr), min(mask.shape[0], y + rr + 1)
             x0, x1 = max(0, x - rr), min(mask.shape[1], x + rr + 1)
             dy0, dx0 = y0 - (y - rr), x0 - (x - rr)
-            region = disk[dy0: dy0 + (y1 - y0), dx0: dx0 + (x1 - x0)]
-            LO.paint(mask[y0:y1, x0:x1], None if thr is None else thr[y0:y1, x0:x1], region, label, draw,
-                     peri=None if peri is None else peri[y0:y1, x0:x1])
+            region = disk[dy0 : dy0 + (y1 - y0), dx0 : dx0 + (x1 - x0)]
+            LO.paint(
+                mask[y0:y1, x0:x1],
+                None if thr is None else thr[y0:y1, x0:x1],
+                region,
+                label,
+                draw,
+                peri=None if peri is None else peri[y0:y1, x0:x1],
+            )
             self.volume.edited_slices[z] = True
         self.refresh()
         self.statusBar().showMessage(
@@ -2159,18 +2391,11 @@ class LabelMakerWindow(QMainWindow):
         if len(self.column_headers) < 3:
             return
         self._update_column_headers()
-        follow_panel_style = (
-            "QLabel { background: #111; color: #d7d7d7; "
-            "border: 2px solid rgba(255, 216, 79, 150); }"
-        )
-        normal_panel_style = (
-            "QLabel { background: #111; color: #d7d7d7; border: 1px solid #333; }"
-        )
+        follow_panel_style = "QLabel { background: #111; color: #d7d7d7; border: 2px solid rgba(255, 216, 79, 150); }"
+        normal_panel_style = "QLabel { background: #111; color: #d7d7d7; border: 1px solid #333; }"
         for idx in (2, 5, 8):
             if idx < len(self.panels):
-                self.panels[idx].setStyleSheet(
-                    follow_panel_style if self.follow_next_slice else normal_panel_style
-                )
+                self.panels[idx].setStyleSheet(follow_panel_style if self.follow_next_slice else normal_panel_style)
 
     def _set_global_overlay_alpha(self, value: int) -> None:
         alpha = max(0.0, min(float(value) / 100.0, 1.0))
@@ -2223,11 +2448,16 @@ class LabelMakerWindow(QMainWindow):
         if self.volume is None or self.volume.image_path is None:
             return None
         p = self.volume.image_path
-        for cand in (p.with_suffix(".meta.json"), p.with_name(p.stem + "_meta.json"),
-                     p.with_name("image_meta.json"), p.with_name("meta.json")):
+        for cand in (
+            p.with_suffix(".meta.json"),
+            p.with_name(p.stem + "_meta.json"),
+            p.with_name("image_meta.json"),
+            p.with_name("meta.json"),
+        ):
             try:
                 if cand.exists():
                     import json as _json
+
                     return _json.loads(cand.read_text(encoding="utf-8"))
             except Exception:
                 pass
@@ -2246,14 +2476,19 @@ class LabelMakerWindow(QMainWindow):
                 self._hu_clip = (float(clip[0]), float(clip[1]))
             dom = str(meta.get("image_domain", "")).lower()
             if dom in ("hu", "raw_hu", "raw"):
-                self._img_is_hu = True; self._update_plaque_availability(); return
+                self._img_is_hu = True
+                self._update_plaque_availability()
+                return
             if dom in ("normalized", "norm", "01", "[0,1]"):
-                self._img_is_hu = False; self._update_plaque_availability(); return
+                self._img_is_hu = False
+                self._update_plaque_availability()
+                return
         data = self.volume.image
         finite = np.isfinite(data)
         if finite.any():
-            mn = float(np.min(data[finite])); mx = float(np.max(data[finite]))
-            self._img_is_hu = (mn < -20.0) or (mx > 3.0)   # normalizalt ~[0,1]; kulonben HU
+            mn = float(np.min(data[finite]))
+            mx = float(np.max(data[finite]))
+            self._img_is_hu = (mn < -20.0) or (mx > 3.0)  # normalizalt ~[0,1]; kulonben HU
         self._update_plaque_availability()
 
     def _update_plaque_availability(self) -> None:
@@ -2294,9 +2529,13 @@ class LabelMakerWindow(QMainWindow):
             if not self._img_is_hu and name != "Manual":
                 lo, hi = self.win_center - self.win_width / 2.0, self.win_center + self.win_width / 2.0
                 if lo < self._hu_clip[0] or hi > self._hu_clip[1]:
-                    note = (f"  — FIGYELEM: a kep normalizalt (HU-clip {self._hu_clip[0]:.0f}..{self._hu_clip[1]:.0f}); a clipen kivuli HU-tartomany "
-                            "nem latszik, a kontraszt ezert elnyomott lehet")
-            self.statusBar().showMessage(f"CT window: {name}  (WL {self.win_center:.0f} / WW {self.win_width:.0f} HU){note}")
+                    note = (
+                        f"  — FIGYELEM: a kep normalizalt (HU-clip {self._hu_clip[0]:.0f}..{self._hu_clip[1]:.0f}); a clipen kivuli HU-tartomany "
+                        "nem latszik, a kontraszt ezert elnyomott lehet"
+                    )
+            self.statusBar().showMessage(
+                f"CT window: {name}  (WL {self.win_center:.0f} / WW {self.win_width:.0f} HU){note}"
+            )
 
     def _set_win_center(self, value: float) -> None:
         self.win_center = float(value)
@@ -2327,10 +2566,16 @@ class LabelMakerWindow(QMainWindow):
         self.window_combo.setCurrentText(self.window_preset)
         for w in (self.wl_spin, self.ww_spin, self.window_combo):
             w.blockSignals(False)
-        auto = self.window_preset == "Auto"                      # Auto: szeletenkenti percentilis-ablak, a WL/WW nem ervenyesul -> a mezok szurkek
+        auto = (
+            self.window_preset == "Auto"
+        )  # Auto: szeletenkenti percentilis-ablak, a WL/WW nem ervenyesul -> a mezok szurkek
         for w in (self.wl_spin, self.ww_spin):
             w.setEnabled(not auto)
-            w.setToolTip("Auto ablaknal a WL/WW nem ervenyesul (szeletenkenti 1-99 percentilis); valassz presetet vagy Manual-t." if auto else "")
+            w.setToolTip(
+                "Auto ablaknal a WL/WW nem ervenyesul (szeletenkenti 1-99 percentilis); valassz presetet vagy Manual-t."
+                if auto
+                else ""
+            )
 
     def toggle_middle_row_source(self) -> None:
         self.middle_row_uses_gt = self.apply_gt_button.isChecked()
@@ -2408,7 +2653,9 @@ class LabelMakerWindow(QMainWindow):
         for z in self._stroke_slices:
             was_reviewed = self._is_edited(z)
             if not was_reviewed and not self.thrombus_enabled and self.volume.thrombus is not None:
-                self.volume.thrombus[z] = 0                  # OFF: a (rejtett) automatikus jelolt nem resze az annotacionak -> ne valjon lathatova kezi szeletkent
+                self.volume.thrombus[z] = (
+                    0  # OFF: a (rejtett) automatikus jelolt nem resze az annotacionak -> ne valjon lathatova kezi szeletkent
+                )
             self._ensure_manual_slice(z)
             assert self.volume.manual_mask is not None
             if not was_reviewed:
@@ -2439,7 +2686,7 @@ class LabelMakerWindow(QMainWindow):
             or not np.array_equal(self._stroke_before_periaortic.get(z, after_pa[z]), after_pa[z])
             for z in self._stroke_slices
         )
-        painted = self._stroke_painted        # a radiologus belerajzolt (akkor is reviewed, ha a maszk nem valtozott)
+        painted = self._stroke_painted  # a radiologus belerajzolt (akkor is reviewed, ha a maszk nem valtozott)
         auto: list[int] = []
         if changed or painted:
             auto = self._auto_approve_edits(self._stroke_slices.copy())
@@ -2452,9 +2699,13 @@ class LabelMakerWindow(QMainWindow):
                     "after": after_masks,
                     "before_edited": self._stroke_before_edited.copy(),
                     "after_edited": {z: self._is_edited(z) for z in self._stroke_slices},
-                    "t_before": {z: self._stroke_before_thrombus.get(z, after_th[z]).copy() for z in self._stroke_slices},
+                    "t_before": {
+                        z: self._stroke_before_thrombus.get(z, after_th[z]).copy() for z in self._stroke_slices
+                    },
                     "t_after": after_th,
-                    "p_before": {z: self._stroke_before_periaortic.get(z, after_pa[z]).copy() for z in self._stroke_slices},
+                    "p_before": {
+                        z: self._stroke_before_periaortic.get(z, after_pa[z]).copy() for z in self._stroke_slices
+                    },
                     "p_after": after_pa,
                 }
             )
@@ -2467,13 +2718,13 @@ class LabelMakerWindow(QMainWindow):
         self._stroke_slices = []
         self._stroke_painted = False
         if auto:
-            self.refresh()                    # a Reviewed jelolo/fejlec azonnal frissuljon
+            self.refresh()  # a Reviewed jelolo/fejlec azonnal frissuljon
 
     def undo(self) -> None:
         if self.volume is None or not self.undo_stack:
             return
         item = self.undo_stack.pop()
-        if item.get("type") == "thrombus_init":                 # csak a thrombus-reteg valtozott (jelolt-szamitas / torles)
+        if item.get("type") == "thrombus_init":  # csak a thrombus-reteg valtozott (jelolt-szamitas / torles)
             self._restore_thrombus_slices([int(z) for z in item["slices"]], item["t_before"])
             self.redo_stack.append(item)
             self._update_history_actions()
@@ -2491,13 +2742,13 @@ class LabelMakerWindow(QMainWindow):
             if self.volume.edited_slices is not None:
                 self.volume.edited_slices[z] = (
                     bool(before_edited[z]) if isinstance(before_edited, dict) else bool(before_edited)
-                ) or self._is_approved(z)       # jovahagyott szelet sosem lesz 'nem szerkesztett'
+                ) or self._is_approved(z)  # jovahagyott szelet sosem lesz 'nem szerkesztett'
         if "t_before" in item:
             self._restore_thrombus_slices(slices, item["t_before"])
         if "p_before" in item:
             self._restore_periaortic_slices(slices, item["p_before"])
         self._note_edits(slices)
-        for z in item.get("auto_approved", []):              # csak az ADOTT szerkesztes altal automatikusan jovahagyottak
+        for z in item.get("auto_approved", []):  # csak az ADOTT szerkesztes altal automatikusan jovahagyottak
             if self.review is not None:
                 self.review.unapprove_auto(int(z))
         self.redo_stack.append(item)
@@ -2566,9 +2817,13 @@ class LabelMakerWindow(QMainWindow):
         ip = self.volume.image_path
         fp = LMR.volume_fingerprint(self.volume.image)
         self.review = LMR.ReviewState(
-            self.volume.depth, case_id=(ip.parent.name if ip is not None else ""), image_name=(ip.name if ip is not None else ""),
-            image_shape=self.volume.image.shape, image_fp=fp)
-        self.volume.edited_slices = self.review.edited      # ugyanaz a tomb: az edited allapot egyetlen forrasa
+            self.volume.depth,
+            case_id=(ip.parent.name if ip is not None else ""),
+            image_name=(ip.name if ip is not None else ""),
+            image_shape=self.volume.image.shape,
+            image_fp=fp,
+        )
+        self.volume.edited_slices = self.review.edited  # ugyanaz a tomb: az edited allapot egyetlen forrasa
         self.session_dirs = []
         self.session_dir_used = None
 
@@ -2635,16 +2890,12 @@ class LabelMakerWindow(QMainWindow):
                 raise ValueError("GT fallback is selected, but no GT mask is loaded.")
             base = self.volume.gt.astype(np.uint8, copy=True)
         else:
-            fallback = self._edit_base_volume()   # nincs érdemi predikció -> GT, ne nulla
+            fallback = self._edit_base_volume()  # nincs érdemi predikció -> GT, ne nulla
             if fallback is None:
                 base = np.zeros(self.volume.image.shape, dtype=np.uint8)
             else:
                 base = fallback.astype(np.uint8, copy=True)
-        if (
-            self.volume.manual_mask is not None
-            and self.review is not None
-            and self.review.reviewed.any()
-        ):
+        if self.volume.manual_mask is not None and self.review is not None and self.review.reviewed.any():
             base[self.review.reviewed] = self.volume.manual_mask[self.review.reviewed]
         return base
 
@@ -2770,9 +3021,9 @@ def _overlay_rgba(
 
     mask_int = mask.astype(np.uint8, copy=False)
     colors = {
-        1: np.array([30, 220, 120], dtype=np.uint8),    # lumen  - zold
-        2: np.array([235, 80, 70], dtype=np.uint8),     # wall   - piros
-        3: np.array([255, 215, 0], dtype=np.uint8),     # plaque - arany/sarga
+        1: np.array([30, 220, 120], dtype=np.uint8),  # lumen  - zold
+        2: np.array([235, 80, 70], dtype=np.uint8),  # wall   - piros
+        3: np.array([255, 215, 0], dtype=np.uint8),  # plaque - arany/sarga
     }
     for label, color in colors.items():
         pixels = mask_int == label
@@ -2784,7 +3035,7 @@ def _overlay_rgba(
     foreground = (mask_int > 0) & ~np.isin(mask_int, list(colors))
     if foreground.any():
         alpha = max(0.0, min(float(alpha_by_class.get(0, 0.42)), 1.0))
-        color = np.array([255, 0, 255], dtype=np.uint8)   # ismeretlen cimke (>3) - magenta
+        color = np.array([255, 0, 255], dtype=np.uint8)  # ismeretlen cimke (>3) - magenta
         base = rgba[foreground, :3].astype(np.float32)
         rgba[foreground, :3] = ((1.0 - alpha) * base + alpha * color).astype(np.uint8)
     return rgba
@@ -2804,7 +3055,7 @@ def generate_plaque_candidate(
 
     Elvek: (1) csak a vessel/wall regioban keres; (2) a lument KIZARJA; (3) raw HU alapu magas-attenuacio;
     (4) opcionalis connected-component tisztitas (scipy, ha elerheto — kulonben kihagyva)."""
-    region = np.asarray(context.get("region")).astype(bool)     # hol keressen (fal/thrombus regio)
+    region = np.asarray(context.get("region")).astype(bool)  # hol keressen (fal/thrombus regio)
     lumen = context.get("lumen")
     lumen = np.zeros_like(region) if lumen is None else np.asarray(lumen).astype(bool)
 
@@ -2815,11 +3066,12 @@ def generate_plaque_candidate(
         )
 
     hu = image.astype(np.float32, copy=False)
-    cand = region & (~lumen) & (hu >= float(hu_lo)) & (hu <= float(hu_hi))    # (2) lumen sosem
+    cand = region & (~lumen) & (hu >= float(hu_lo)) & (hu <= float(hu_hi))  # (2) lumen sosem
 
-    if min_cc and int(min_cc) > 1:                              # (4) kis komponensek szeletenkenti kiszurese
+    if min_cc and int(min_cc) > 1:  # (4) kis komponensek szeletenkenti kiszurese
         try:
             from scipy import ndimage as _nd
+
             for z in range(cand.shape[0]):
                 if not cand[z].any():
                     continue
@@ -2831,7 +3083,7 @@ def generate_plaque_candidate(
                 keep = keep[keep != 0]
                 cand[z] = np.isin(lab, keep)
         except Exception:
-            pass                                                # scipy nelkul: nincs CC-szures (a jelolt igy is mukodik)
+            pass  # scipy nelkul: nincs CC-szures (a jelolt igy is mukodik)
     return cand
 
 
@@ -2840,17 +3092,36 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--image", type=Path, default=None, help="Optional image .npy to open at startup.")
     parser.add_argument("--gt", type=Path, default=None, help="Optional GT mask .npy to open at startup.")
     parser.add_argument("--model", type=Path, default=None, help="Optional model checkpoint to open at startup.")
-    parser.add_argument("--thrombus-params", type=Path, default=None, help="Thrombus-jelolt kuszobok (JSON; lasd thrombus_candidate.ThrombusParams).")
-    parser.add_argument("--version", action="store_true", help="Build-info kiirasa (forras-hash, build ideje) es kilepes.")
-    parser.add_argument("--verify-case", type=Path, default=None, help="Fej nelkuli atadas-ellenorzes egy esetmappara (a mappat csak olvassa; ideiglenes masolaton dolgozik).")
-    parser.add_argument("--no-roundtrip", action="store_true", help="--verify-case: a mentes/visszatoltes korkoros ellenorzes kihagyasa.")
-    parser.add_argument("--selftest", action="store_true",
-                        help="Fejnelkuli onteszt (review-perzisztencia + reviewed-only export) a --image eset MASOLATAN.")
+    parser.add_argument(
+        "--thrombus-params",
+        type=Path,
+        default=None,
+        help="Thrombus-jelolt kuszobok (JSON; lasd thrombus_candidate.ThrombusParams).",
+    )
+    parser.add_argument(
+        "--version", action="store_true", help="Build-info kiirasa (forras-hash, build ideje) es kilepes."
+    )
+    parser.add_argument(
+        "--verify-case",
+        type=Path,
+        default=None,
+        help="Fej nelkuli atadas-ellenorzes egy esetmappara (a mappat csak olvassa; ideiglenes masolaton dolgozik).",
+    )
+    parser.add_argument(
+        "--no-roundtrip",
+        action="store_true",
+        help="--verify-case: a mentes/visszatoltes korkoros ellenorzes kihagyasa.",
+    )
+    parser.add_argument(
+        "--selftest",
+        action="store_true",
+        help="Fejnelkuli onteszt (review-perzisztencia + reviewed-only export) a --image eset MASOLATAN.",
+    )
     return parser.parse_args()
 
 
 def main() -> int:
-    for _stream in (sys.stdout, sys.stderr):         # konzol-kodolasi hiba ne torje meg a programot
+    for _stream in (sys.stdout, sys.stderr):  # konzol-kodolasi hiba ne torje meg a programot
         try:
             if _stream is not None:
                 _stream.reconfigure(errors="replace")
@@ -2859,13 +3130,19 @@ def main() -> int:
     args = parse_args()
     if args.version:
         import json as _json
+
         base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
         info = base / "build_info.json"
-        print(info.read_text(encoding="utf-8") if info.exists() else _json.dumps({"build_info": "nincs (forrasbol futtatva)"}))
+        print(
+            info.read_text(encoding="utf-8")
+            if info.exists()
+            else _json.dumps({"build_info": "nincs (forrasbol futtatva)"})
+        )
         return 0
     if args.verify_case is not None:
         import os
         import json as _json
+
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Fonts"))
         if args.model is None and getattr(sys, "frozen", False):
@@ -2873,21 +3150,30 @@ def main() -> int:
             args.model = cand if cand.exists() else None
         app = QApplication(sys.argv)
         import label_maker_verify
-        res = label_maker_verify.run(sys.modules[__name__], args.verify_case, args.model, roundtrip=not args.no_roundtrip)
+
+        res = label_maker_verify.run(
+            sys.modules[__name__], args.verify_case, args.model, roundtrip=not args.no_roundtrip
+        )
         print("VERIFY_JSON " + _json.dumps(res, default=str))
         return 0 if res.get("ok") else 1
     if args.selftest:
         import os
+
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-        os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Fonts"))   # offscreen: valodi (Windows) betutipus -> a elrendezes-tesztek reálisak
+        os.environ.setdefault(
+            "QT_QPA_FONTDIR", os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Fonts")
+        )  # offscreen: valodi (Windows) betutipus -> a elrendezes-tesztek reálisak
         if args.image is None:
             print("--selftest: --image <image.npy> kell", file=sys.stderr)
             return 2
         app = QApplication(sys.argv)
         import label_maker_selftest
+
         return 0 if label_maker_selftest.run(sys.modules[__name__], args.image, args.model) else 1
     app = QApplication(sys.argv)
-    if args.model is None and getattr(sys, "frozen", False):          # kiadas: <release>/app/LabelMaker.exe -> <release>/model/best_model.pt (relativ)
+    if args.model is None and getattr(
+        sys, "frozen", False
+    ):  # kiadas: <release>/app/LabelMaker.exe -> <release>/model/best_model.pt (relativ)
         cand = Path(sys.executable).resolve().parent.parent / "model" / "best_model.pt"
         if cand.exists():
             args.model = cand

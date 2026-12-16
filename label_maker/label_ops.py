@@ -17,6 +17,7 @@ nem is irhatja felul a masik cimke.
 Mentesi cimke-prioritas (kombinalt terkep): lumen(1) > plaque(3) > thrombus(4) > wall(2) > hatter — ld. combined_map(). A periaortic NINCS a kombinalt
 terkepben (atfedhet); kulon 0/1 reteg-fajlban mentodik / exportalodik.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -41,7 +42,9 @@ def label_set(mask: np.ndarray, thr: np.ndarray | None, label: int, peri: np.nda
     raise ValueError(f"ismeretlen cimke: {label}")
 
 
-def paint(mask: np.ndarray, thr: np.ndarray | None, region: np.ndarray, label: int, draw: bool, peri: np.ndarray | None = None) -> None:
+def paint(
+    mask: np.ndarray, thr: np.ndarray | None, region: np.ndarray, label: int, draw: bool, peri: np.ndarray | None = None
+) -> None:
     """A `region` (bool) teruleten rajzol / torol; mask, thr es peri IN PLACE (view is lehet). thr=None: nincs thrombus-reteg; peri=None: nincs
     periaortic-reteg. A periaortic rajzolasa / torlese CSAK a peri-reteget irja; a lumen / wall / thrombus muveletek a peri-reteget nem erintik."""
     if not region.any():
@@ -74,8 +77,15 @@ def paint(mask: np.ndarray, thr: np.ndarray | None, region: np.ndarray, label: i
             mask[region & (mask == label)] = 0
 
 
-def paste_label(src_mask: np.ndarray, src_thr: np.ndarray | None, dst_mask: np.ndarray, dst_thr: np.ndarray | None, label: int,
-                src_peri: np.ndarray | None = None, dst_peri: np.ndarray | None = None) -> int:
+def paste_label(
+    src_mask: np.ndarray,
+    src_thr: np.ndarray | None,
+    dst_mask: np.ndarray,
+    dst_thr: np.ndarray | None,
+    label: int,
+    src_peri: np.ndarray | None = None,
+    dst_peri: np.ndarray | None = None,
+) -> int:
     """Az aktiv cimke maszkjanak masolasa a forras-szeletrol a celszeletre (IN PLACE a celon): a cel regi, azonos cimkeju pixelei torlodnek,
     majd a forras pixelei rakerulnek (lumen / wall / thrombus: felulirva a masik cimkeket; periaortic: CSAK a peri-reteg valtozik, a masik cimkek
     erintetlenek). Visszaadja a bemasolt pixelek szamat."""

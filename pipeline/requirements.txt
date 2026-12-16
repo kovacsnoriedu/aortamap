@@ -1,0 +1,27 @@
+# PCCT aorta pipeline függőségek.
+# M1 (DICOM I/O) csak a SimpleITK-t + PyYAML-t igényli — ezek már megvannak.
+# A többi a következő mérföldkövekhez kell.
+
+# --- M1: DICOM I/O ---
+SimpleITK>=2.3
+PyYAML>=6.0
+numpy>=1.24
+
+# --- M3/M4: szegmentálás, morfológia ---
+scipy>=1.10
+scikit-image>=0.21
+
+# --- M2: TotalSegmentator (a torch-ot is behúzza; nagy telepítés) ---
+# TotalSegmentator>=2.0
+
+# --- M5: Slicer-kompatibilis .seg.nrrd export ---
+pynrrd>=1.0
+
+# --- QC / ábrák ---
+matplotlib>=3.7
+
+# --- Tesztek ---
+pytest>=7.0
+
+# --- Opcionális: részletesebb DICOM-metaadatokhoz ---
+# pydicom>=2.4

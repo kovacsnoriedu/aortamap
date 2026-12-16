@@ -1,10 +1,11 @@
 """Futasi kornyezet a csomagolt (PyInstaller) es a forraskodbol futtatott alkalmazashoz - NINCS beegetett fejlesztoi utvonal.
 
-  DATA_ROOT  : az iras-olvashato felhasznaloi mappa (alap: <Dokumentumok>/AortaLongitudinal; felulirhato: AORTA_APP_HOME kornyezeti valtozo)
-  RESULTS    : DATA_ROOT/results   (Stage 2 run-ok, a GUI-bol generalt predikciok, manual_gt)
-  MODELS_DIR : a mellekelt modell-run mappa (config.json + best_model.pt); felulirhato: AORTA_MODEL_RUN
-  cli_cmd()  : a torch-os alfolyamat parancsa (csomagolt valtozatban az exe sajat magat hivja '--cli <modul>' modban)
+DATA_ROOT  : az iras-olvashato felhasznaloi mappa (alap: <Dokumentumok>/AortaLongitudinal; felulirhato: AORTA_APP_HOME kornyezeti valtozo)
+RESULTS    : DATA_ROOT/results   (Stage 2 run-ok, a GUI-bol generalt predikciok, manual_gt)
+MODELS_DIR : a mellekelt modell-run mappa (config.json + best_model.pt); felulirhato: AORTA_MODEL_RUN
+cli_cmd()  : a torch-os alfolyamat parancsa (csomagolt valtozatban az exe sajat magat hivja '--cli <modul>' modban)
 """
+
 from __future__ import annotations
 import os
 import sys
@@ -53,6 +54,7 @@ def inference_available() -> bool:
         return True
     try:
         import importlib.util
+
         return importlib.util.find_spec("torch") is not None
     except Exception:
         return False

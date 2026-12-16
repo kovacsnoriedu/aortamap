@@ -6,6 +6,7 @@ ahol az azonos [z,y,x] index azonos fizikai (LPS) pozicio — a spektralis csato
 resampling vagy illesztes: a nezet csak ugyanazt az indexet olvassa minden csatornan. A keresztszal-pozicio fizikai (LPS mm) erteke
 az `app_grid_coords_lps.npy`-bol kiolvashato (ellenorzes).
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -17,7 +18,10 @@ import spectral_roi as SR
 INVALID_RGB = (0.18, 0.18, 0.30)
 INVALID_HATCH_RGB = (0.34, 0.34, 0.50)
 ANAT_KEY = "__ANAT__"
-ANAT_LO, ANAT_SPAN = -160.0, 600.0       # az app anatomiai CT-je [0,1]-re normalizalt: 0 -> -160 HU, 1 -> 440 HU (a tartomanyon kivul vagott)
+ANAT_LO, ANAT_SPAN = (
+    -160.0,
+    600.0,
+)  # az app anatomiai CT-je [0,1]-re normalizalt: 0 -> -160 HU, 1 -> 440 HU (a tartomanyon kivul vagott)
 
 KIND_TITLE = {"hu": "MonoE", "iodine": "Iodine map", "vnc": "VNC", "matrem": "Material removed"}
 
@@ -57,18 +61,41 @@ def channel_list(spec, anat_available: bool = True) -> list[dict]:
     Nem feltetelezi, hogy minden betegnel ugyanazok vannak."""
     out: list[dict] = []
     if anat_available:
-        out.append(dict(key=ANAT_KEY, label="Anatomical CT", kind="anat", unit="", energy=None, window=(-160.0, 440.0), warn=False, note=""))
+        out.append(
+            dict(
+                key=ANAT_KEY,
+                label="Anatomical CT",
+                kind="anat",
+                unit="",
+                energy=None,
+                window=(-160.0, 440.0),
+                warn=False,
+                note="",
+            )
+        )
     if spec is not None:
-        for key, ch in spec.channels.items():          # a SpectralSet mar rendezett (KIND_ORDER, keV)
-            out.append(dict(key=key, label=ch.label, kind=ch.kind, unit=ch.unit_suffix.strip(), energy=ch.energy_keV,
-                            window=tuple(ch.default_window), warn=ch.warn, note=ch.unit_note))
+        for key, ch in spec.channels.items():  # a SpectralSet mar rendezett (KIND_ORDER, keV)
+            out.append(
+                dict(
+                    key=key,
+                    label=ch.label,
+                    kind=ch.kind,
+                    unit=ch.unit_suffix.strip(),
+                    energy=ch.energy_keV,
+                    window=tuple(ch.default_window),
+                    warn=ch.warn,
+                    note=ch.unit_note,
+                )
+            )
     return out
 
 
 def get_slice(spec, anat: np.ndarray | None, key: str, z: int):
     """(raw [H,W] float32, inv [H,W] bool|None) — a csatorna nyers erteke es az ervenytelen maszk."""
     if key == ANAT_KEY:
-        return np.asarray(anat[z], dtype=np.float32) * ANAT_SPAN + ANAT_LO, None     # [0,1] -> HU (a -160..440 HU-re vagott kep)
+        return np.asarray(
+            anat[z], dtype=np.float32
+        ) * ANAT_SPAN + ANAT_LO, None  # [0,1] -> HU (a -160..440 HU-re vagott kep)
     raw, inv = spec.raw_slice(key, z)
     return raw, inv
 
@@ -112,13 +139,27 @@ def contour_masks(label: np.ndarray, z: int) -> dict[str, np.ndarray]:
     return {"lumen": sl == 1, "total": sl > 0}
 
 
-def build_publication_figure(items: list[dict], *, case_id: str, z: int, z_mm: float, px_mm: float, contours: dict | None,
-                             crosshair: tuple[int, int] | None, xlim, ylim, ncols: int = 4, note: str = "", dpi_hint: int = 300):
+def build_publication_figure(
+    items: list[dict],
+    *,
+    case_id: str,
+    z: int,
+    z_mm: float,
+    px_mm: float,
+    contours: dict | None,
+    crosshair: tuple[int, int] | None,
+    xlim,
+    ylim,
+    ncols: int = 4,
+    note: str = "",
+    dpi_hint: int = 300,
+):
     """Publikacios minosegu osszehasonlito panel (matplotlib Figure, dpi a savefig-nel). items: [{title, rgb, unit, lo, hi, kind}].
     Minden panel: cim (csatorna + ablak), szurke-skala colorbar mertekegyseggel, 10 mm lepteku scale bar, kozos zoom."""
     from matplotlib.figure import Figure
     from matplotlib.colors import Normalize
     from matplotlib import cm
+
     n = len(items)
     ncols = max(1, min(ncols, n))
     nrows = int(np.ceil(n / ncols))
@@ -130,8 +171,10 @@ def build_publication_figure(items: list[dict], *, case_id: str, z: int, z_mm: f
         ax = axes[i // ncols][i % ncols]
         ax.set_axis_on()
         ax.imshow(it["rgb"], interpolation="nearest")
-        ax.set_xlim(*xlim); ax.set_ylim(*ylim)
-        ax.set_xticks([]); ax.set_yticks([])
+        ax.set_xlim(*xlim)
+        ax.set_ylim(*ylim)
+        ax.set_xticks([])
+        ax.set_yticks([])
         ax.set_title(it["title"], fontsize=8)
         if contours:
             for name, col in (("lumen", "#ff4040"), ("total", "#40c0ff")):
@@ -139,19 +182,25 @@ def build_publication_figure(items: list[dict], *, case_id: str, z: int, z_mm: f
                 if m is not None and m.any():
                     ax.contour(m.astype(float), levels=[0.5], colors=[col], linewidths=0.8)
         if crosshair is not None:
-            ax.axvline(crosshair[0], color="#ffd84f", lw=0.6, alpha=0.8); ax.axhline(crosshair[1], color="#ffd84f", lw=0.6, alpha=0.8)
+            ax.axvline(crosshair[0], color="#ffd84f", lw=0.6, alpha=0.8)
+            ax.axhline(crosshair[1], color="#ffd84f", lw=0.6, alpha=0.8)
         if it.get("lo") is not None:
             sm = cm.ScalarMappable(norm=Normalize(it["lo"], it["hi"]), cmap=it.get("cmap", "gray"))
             cb = fig.colorbar(sm, ax=ax, fraction=0.046, pad=0.02, orientation="horizontal")
             cb.ax.tick_params(labelsize=6)
             cb.set_label(it.get("unit", ""), fontsize=6)
         # 10 mm scale bar (alul-bal)
-        x0, x1 = sorted(xlim); y0, y1 = ylim
+        x0, x1 = sorted(xlim)
+        y0, y1 = ylim
         bar_px = 10.0 / px_mm
-        bx = x0 + 0.06 * (x1 - x0); by = max(y0, y1) - 0.06 * abs(y1 - y0)
+        bx = x0 + 0.06 * (x1 - x0)
+        by = max(y0, y1) - 0.06 * abs(y1 - y0)
         ax.plot([bx, bx + bar_px], [by, by], color="white", lw=2)
         ax.text(bx + bar_px / 2, by - 0.025 * abs(y1 - y0), "10 mm", color="white", fontsize=6, ha="center")
-    fig.suptitle(f"{case_id} | slice {z} (z = {z_mm:.1f} mm along the centerline)   -   research use, not clinically validated", fontsize=9)
+    fig.suptitle(
+        f"{case_id} | slice {z} (z = {z_mm:.1f} mm along the centerline)   -   research use, not clinically validated",
+        fontsize=9,
+    )
     if note:
         fig.text(0.01, 0.005, note, fontsize=5.5, va="bottom", wrap=True)
     fig.tight_layout(rect=(0, 0.03, 1, 0.96))

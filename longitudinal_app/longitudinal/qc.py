@@ -6,6 +6,7 @@
   - missing: az eres szakaszon belul hianyzo lumen/outer
   - geom: lumen nem reszhalmaza az outer-nek / nyitott fal (lumen kiER az outer szelig fal nelkul)
 """
+
 from __future__ import annotations
 import csv
 from pathlib import Path
@@ -14,6 +15,7 @@ import numpy as np
 
 def _ncomp(mask, min_area=15):
     from scipy.ndimage import label
+
     lab, n = label(mask)
     if n == 0:
         return 0
@@ -22,7 +24,9 @@ def _ncomp(mask, min_area=15):
 
 def qc_flags(label_vol, px_mm, z_mm):
     from scipy.ndimage import binary_dilation
-    L = label_vol.shape[0]; px2 = px_mm * px_mm
+
+    L = label_vol.shape[0]
+    px2 = px_mm * px_mm
     outer_area = np.array([(label_vol[z] > 0).sum() * px2 for z in range(L)])
     lumen_area = np.array([(label_vol[z] == 1).sum() * px2 for z in range(L)])
     present = outer_area > 0
@@ -33,7 +37,9 @@ def qc_flags(label_vol, px_mm, z_mm):
     mad = np.median(np.abs(outer_area[present] - med)) + 1e-6 if present.any() else 1
     rows = []
     for z in range(L):
-        lab = label_vol[z]; lum = lab == 1; outer = lab > 0
+        lab = label_vol[z]
+        lum = lab == 1
+        outer = lab > 0
         flags = []
         if lo <= z <= hi and not outer.any():
             flags.append("missing")
@@ -47,7 +53,9 @@ def qc_flags(label_vol, px_mm, z_mm):
             # nyitott fal: a lumen pereme kozvetlenul az ER KULSO (exterior) hatterehez er, fal nelkul
             if lum.any():
                 from scipy.ndimage import label as _lab
-                bg = lab == 0; lb, nb = _lab(bg)
+
+                bg = lab == 0
+                lb, nb = _lab(bg)
                 bids = set(lb[0, :]) | set(lb[-1, :]) | set(lb[:, 0]) | set(lb[:, -1])
                 exterior = np.isin(lb, [i for i in bids if i > 0])
                 peri = binary_dilation(lum, iterations=1) & ~lum
@@ -62,8 +70,15 @@ def qc_flags(label_vol, px_mm, z_mm):
             if d > 0.4 * (0.5 * (outer_area[z - 1] + outer_area[z + 1])):
                 flags.append("area_jump")
         if flags:
-            rows.append(dict(s_idx=z, s_mm=round(z * z_mm, 2), outer_mm2=round(float(outer_area[z]), 1),
-                             lumen_mm2=round(float(lumen_area[z]), 1), flags="|".join(flags)))
+            rows.append(
+                dict(
+                    s_idx=z,
+                    s_mm=round(z * z_mm, 2),
+                    outer_mm2=round(float(outer_area[z]), 1),
+                    lumen_mm2=round(float(lumen_area[z]), 1),
+                    flags="|".join(flags),
+                )
+            )
     summary = {}
     for r in rows:
         for fl in r["flags"].split("|"):
@@ -72,17 +87,28 @@ def qc_flags(label_vol, px_mm, z_mm):
 
 
 def save_qc(od, rows, summary, outer_area, z_mm):
-    od = Path(od); od.mkdir(parents=True, exist_ok=True)
+    od = Path(od)
+    od.mkdir(parents=True, exist_ok=True)
     with open(od / "qc_flags.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["s_idx", "s_mm", "outer_mm2", "lumen_mm2", "flags"])
-        w.writeheader(); [w.writerow(r) for r in rows]
-    import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+        w.writeheader()
+        [w.writerow(r) for r in rows]
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     s = np.arange(len(outer_area)) * z_mm
     fig, ax = plt.subplots(figsize=(14, 3.5))
     ax.plot(s, outer_area, lw=1, label="outer area (mm2)")
     for r in rows:
-        ax.axvline(r["s_mm"], color="r", alpha=.25, lw=0.8)
-    ax.set_xlabel("s (mm)"); ax.set_ylabel("outer area (mm2)")
-    ax.set_title(f"QC — outer terulet s menten (piros = flag-elt szelet, n={len(rows)})"); ax.grid(alpha=.3); ax.legend(fontsize=8)
-    fig.tight_layout(); fig.savefig(od / "qc_area.png", dpi=110); plt.close(fig)
+        ax.axvline(r["s_mm"], color="r", alpha=0.25, lw=0.8)
+    ax.set_xlabel("s (mm)")
+    ax.set_ylabel("outer area (mm2)")
+    ax.set_title(f"QC — outer terulet s menten (piros = flag-elt szelet, n={len(rows)})")
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(od / "qc_area.png", dpi=110)
+    plt.close(fig)
     return summary

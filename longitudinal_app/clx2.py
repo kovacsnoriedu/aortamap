@@ -1,13 +1,15 @@
 """E1/E2/E7 kiserlet-modul (a clx.py-ra epul). A repo fuggvenyeit csak importaljuk (read-only)."""
+
 from __future__ import annotations
 import sys
+
 sys.dont_write_bytecode = True
 import numpy as np
 import SimpleITK as sitk
 from scipy import ndimage as ndi
 import clx
 
-INPUT_SETS = {2: [1, 20], 3: [1, 10, 20], 5: [1, 5, 10, 15, 20], 8: [1, 3, 5, 8, 10, 13, 15, 20]}   # 1-alapu CP indexek
+INPUT_SETS = {2: [1, 20], 3: [1, 10, 20], 5: [1, 5, 10, 15, 20], 8: [1, 3, 5, 8, 10, 13, 15, 20]}  # 1-alapu CP indexek
 H_SET = [2, 4, 6, 7, 9, 11, 12, 14, 16, 17, 18, 19]
 
 
@@ -27,10 +29,14 @@ def lumen_domain_adaptive(mask: np.ndarray, ct_iso: sitk.Image, slab_mm: float =
         p85 = float(np.percentile(v, 85))
         centers.append(0.5 * (z0 + min(z0 + step, nz) - 1))
         if p85 - 50.0 < 25.0:
-            thr.append(np.nan); nocon.append(True)
+            thr.append(np.nan)
+            nocon.append(True)
         else:
-            thr.append(float(np.clip(0.5 * (p85 + 50.0), 90.0, 300.0))); nocon.append(False)
-    centers = np.array(centers); thr = np.array(thr); nocon = np.array(nocon)
+            thr.append(float(np.clip(0.5 * (p85 + 50.0), 90.0, 300.0)))
+            nocon.append(False)
+    centers = np.array(centers)
+    thr = np.array(thr)
+    nocon = np.array(nocon)
     zthr = np.full(nz, np.inf)
     ok = np.isfinite(thr)
     if ok.any():
@@ -39,16 +45,21 @@ def lumen_domain_adaptive(mask: np.ndarray, ct_iso: sitk.Image, slab_mm: float =
     nc_z = np.zeros(nz, bool)
     for c, f in zip(centers, nocon):
         if f:
-            nc_z[int(max(c - step / 2, 0)):int(min(c + step / 2 + 1, nz))] = True
+            nc_z[int(max(c - step / 2, 0)) : int(min(c + step / 2 + 1, nz))] = True
     lum = mask & (cts >= zthr[:, None, None])
     lum[nc_z] = mask[nc_z]
     lum = ndi.binary_closing(lum, structure=ndi.generate_binary_structure(3, 1), iterations=1)
     lum = clx.largest_cc(lum & mask)
     lum = ndi.binary_fill_holes(lum) & mask
     if info is not None:
-        info.update({"slabs": int(len(centers)), "no_contrast_slabs": int(nocon.sum()),
-                     "slab_thresholds_hu": [None if not np.isfinite(t) else round(float(t), 0) for t in thr],
-                     "lumen_over_mask": round(float(lum.sum() / max(mask.sum(), 1)), 3)})
+        info.update(
+            {
+                "slabs": int(len(centers)),
+                "no_contrast_slabs": int(nocon.sum()),
+                "slab_thresholds_hu": [None if not np.isfinite(t) else round(float(t), 0) for t in thr],
+                "lumen_over_mask": round(float(lum.sum() / max(mask.sum(), 1)), 3),
+            }
+        )
     return lum
 
 
@@ -78,7 +89,8 @@ def _segment(dom, a, b, power):
 
 def _segment_crop(dom, a, b, power, margin):
     if margin is None:
-        lo = np.zeros(3, int); hi = np.array(dom.shape)
+        lo = np.zeros(3, int)
+        hi = np.array(dom.shape)
     else:
         lo = np.maximum(np.minimum(a, b) - margin, 0)
         hi = np.minimum(np.maximum(a, b) + margin + 1, np.array(dom.shape))
@@ -98,8 +110,15 @@ def _segment_crop(dom, a, b, power, margin):
     return path + lo
 
 
-def centerline_via(dom: np.ndarray, ts_mask: np.ndarray, ct_iso: sitk.Image, cps_lps: np.ndarray, idx1: list[int],
-                   power: float = 2.0, snap_fallback_mm: float = 6.0):
+def centerline_via(
+    dom: np.ndarray,
+    ts_mask: np.ndarray,
+    ct_iso: sitk.Image,
+    cps_lps: np.ndarray,
+    idx1: list[int],
+    power: float = 2.0,
+    snap_fallback_mm: float = 6.0,
+):
     """Szakaszonkenti Eikonal-ut a megadott kontrollpontokon (1-alapu indexek, a gorbe sorrendjeben) at.
     Visszaad: (raw_lps, info). A szakasz a `dom` tartomanyban fut; ha egy pont >snap_fallback_mm-re van a tartomanytol, vagy a
     szakasz nem erheto el, a TS-maszk a visszaeses (naplozva)."""
@@ -115,14 +134,15 @@ def centerline_via(dom: np.ndarray, ts_mask: np.ndarray, ct_iso: sitk.Image, cps
             res = _segment(dom, a, b, power)
         if res is None:
             used = "ts"
-            a, da = _snap(pts[k], ts_mask, ct_iso, caches["ts"]); b, db = _snap(pts[k + 1], ts_mask, ct_iso, caches["ts"])
+            a, da = _snap(pts[k], ts_mask, ct_iso, caches["ts"])
+            b, db = _snap(pts[k + 1], ts_mask, ct_iso, caches["ts"])
             res = _segment(ts_mask, a, b, power)
             info["fallback_segments"].append(int(k))
         info["snap_mm"].append([round(float(da), 1), round(float(db), 1)])
         if res is None:
             info.setdefault("failed_segments", []).append(int(k))
             continue
-        res = res[::-1]                    # a trace b->a iranyu: a->b sorrendre forditjuk
+        res = res[::-1]  # a trace b->a iranyu: a->b sorrendre forditjuk
         segs.append(res if len(segs) == 0 else res[1:])
     if not segs:
         raise RuntimeError("egyik szakasz sem sikerult")
@@ -140,7 +160,9 @@ def a_stages(mask_arr: np.ndarray, image: sitk.Image, cfg: dict):
     from skimage.graph import route_through_array
     from scipy.interpolate import splev
     from scipy.ndimage import gaussian_filter1d
-    sp = image.GetSpacing(); szyx = (sp[2], sp[1], sp[0])
+
+    sp = image.GetSpacing()
+    szyx = (sp[2], sp[1], sp[0])
     step = float(cfg.get("arc_step_mm", 1.0))
     prefer = None
     ctarr = sitk.GetArrayFromImage(image)
@@ -151,24 +173,34 @@ def a_stages(mask_arr: np.ndarray, image: sitk.Image, cfg: dict):
     zz, yy, xx = np.where(mask_full)
     pad = 2
     off = np.array([max(0, zz.min() - pad), max(0, yy.min() - pad), max(0, xx.min() - pad)])
-    hi = np.array([min(mask_full.shape[0], zz.max() + 1 + pad), min(mask_full.shape[1], yy.max() + 1 + pad), min(mask_full.shape[2], xx.max() + 1 + pad)])
-    mask = mask_full[off[0]:hi[0], off[1]:hi[1], off[2]:hi[2]]
-    pref = (prefer > 0)[off[0]:hi[0], off[1]:hi[1], off[2]:hi[2]] & mask if prefer is not None else None
+    hi = np.array(
+        [
+            min(mask_full.shape[0], zz.max() + 1 + pad),
+            min(mask_full.shape[1], yy.max() + 1 + pad),
+            min(mask_full.shape[2], xx.max() + 1 + pad),
+        ]
+    )
+    mask = mask_full[off[0] : hi[0], off[1] : hi[1], off[2] : hi[2]]
+    pref = (prefer > 0)[off[0] : hi[0], off[1] : hi[1], off[2] : hi[2]] & mask if prefer is not None else None
     dt = ndi.distance_transform_edt(mask, sampling=szyx)
     dt_max = float(dt.max())
-    cost = np.where(mask, (dt_max - dt + 0.5) ** float(cfg.get("centerline3d_cost_power", 2.0)), np.inf).astype(np.float64)
+    cost = np.where(mask, (dt_max - dt + 0.5) ** float(cfg.get("centerline3d_cost_power", 2.0)), np.inf).astype(
+        np.float64
+    )
     if pref is not None and pref.any():
         cost[mask & ~pref] *= float(cfg.get("centerline3d_prefer_penalty", 5.0))
     dom = pref if (pref is not None and pref.sum() > 0.3 * mask.sum()) else mask
     dom = C3._largest_cc(dom)
     seed = np.array(np.unravel_index(int(np.argmax(np.where(dom, dt, -1))), dt.shape))
-    A = C3._geodesic_far(dom, seed); B = C3._geodesic_far(dom, A)
+    A = C3._geodesic_far(dom, seed)
+    B = C3._geodesic_far(dom, A)
     src, tgt = (A, B) if A[0] >= B[0] else (B, A)
     idx_path, _ = route_through_array(cost, list(src), list(tgt), fully_connected=True, geometric=True)
     path = C3._remove_loops(np.array(idx_path, float), szyx)
     S0 = U.index_xyz_to_phys((path + off[None, :])[:, ::-1], image)
     phys = path * np.array(szyx)[None, :]
-    seg = np.linalg.norm(np.diff(phys, axis=0), axis=1); total = float(seg.sum())
+    seg = np.linalg.norm(np.diff(phys, axis=0), axis=1)
+    total = float(seg.sum())
     arc_step = min(step, 0.5)
     sig = max(1.0, float(cfg.get("centerline3d_smooth_mm", 6.0)) / max(np.mean(seg), 1e-3))
     path_s = gaussian_filter1d(path, sig, axis=0, mode="nearest")
@@ -183,16 +215,24 @@ def a_stages(mask_arr: np.ndarray, image: sitk.Image, cfg: dict):
     # --- extract_centerline_3d_phys: spline ---
     pts_phys = S1
     s_ = float(cfg.get("spline_smoothing", 0.0)) or len(pts_phys) * 2.0
-    tck = U._robust_splprep(pts_phys, s_, k=3, iters=int(cfg.get("centerline_robust_iters", 3)), tukey_c=float(cfg.get("centerline_tukey_c", 4.0)))
+    tck = U._robust_splprep(
+        pts_phys,
+        s_,
+        k=3,
+        iters=int(cfg.get("centerline_robust_iters", 3)),
+        tukey_c=float(cfg.get("centerline_tukey_c", 4.0)),
+    )
     dense = np.array(splev(np.linspace(0, 1, 4000), tck)).T
-    arc = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(dense, axis=0), axis=1))]); tot = float(arc[-1])
+    arc = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(dense, axis=0), axis=1))])
+    tot = float(arc[-1])
     n2 = max(4, int(round(tot / step)) + 1)
     u_new = np.interp(np.linspace(0, tot, n2), arc, np.linspace(0, 1, len(dense)))
     pts = np.array(splev(u_new, tck)).T
     S2 = pts.copy()
     ts_ = float(cfg.get("tangent_smooth_sigma", 2.0))
     pts_s = gaussian_filter1d(pts, ts_, axis=0, mode="nearest") if ts_ > 0 and len(pts) >= 5 else pts
-    der = np.gradient(pts_s, axis=0); tang = der / (np.linalg.norm(der, axis=1, keepdims=True) + 1e-9)
+    der = np.gradient(pts_s, axis=0)
+    tang = der / (np.linalg.norm(der, axis=1, keepdims=True) + 1e-9)
     # --- recenter ---
     if bool(cfg.get("centerline3d_recenter", True)):
         rec_mask = mask_arr
@@ -201,9 +241,16 @@ def a_stages(mask_arr: np.ndarray, image: sitk.Image, cfg: dict):
             if _con.sum() > 0.3 * (mask_arr > 0).sum():
                 rec_mask = _con
         pv = np.stack(U.phys_to_index_zyx(pts, image), axis=1)
-        pv = C3.recenter_medial(pv, tang, rec_mask, szyx, iters=int(cfg.get("centerline3d_recenter_iters", 2)),
-                                rad_mm=float(cfg.get("centerline3d_recenter_rad_mm", 12.0)), slab_mm=float(cfg.get("centerline3d_recenter_slab_mm", 2.0)),
-                                step=float(cfg.get("centerline3d_recenter_step", 0.7)))
+        pv = C3.recenter_medial(
+            pv,
+            tang,
+            rec_mask,
+            szyx,
+            iters=int(cfg.get("centerline3d_recenter_iters", 2)),
+            rad_mm=float(cfg.get("centerline3d_recenter_rad_mm", 12.0)),
+            slab_mm=float(cfg.get("centerline3d_recenter_slab_mm", 2.0)),
+            step=float(cfg.get("centerline3d_recenter_step", 0.7)),
+        )
         pts = U.index_xyz_to_phys(pv[:, ::-1], image)
         if ts_ > 0 and len(pts) >= 5:
             pts = gaussian_filter1d(pts, ts_, axis=0, mode="nearest")
@@ -220,7 +267,7 @@ def a_stages(mask_arr: np.ndarray, image: sitk.Image, cfg: dict):
             pts = np.array(splev(u2, tck2)).T
     trim = int(round(float(cfg.get("centerline3d_end_trim_mm", 2.0)) / step))
     if trim > 0 and len(pts) > 2 * trim + 4:
-        pts = pts[trim:len(pts) - trim]
+        pts = pts[trim : len(pts) - trim]
     S4 = pts
     return {"S0_raw_mcp": S0, "S1_gauss6": S1, "S2_spline": S2, "S3_recenter": S3, "S4_final": S4}
 
@@ -235,10 +282,17 @@ def holdout(cps, path, input_idx, h_idx=H_SET, far_mm=12.0):
     if len(inp):
         dd = np.linalg.norm(cps[np.array(h_idx) - 1][:, None, :] - inp[None], axis=2).min(1)
         far = dd >= far_mm
-    out = {"mean": float(d.mean()), "median": float(np.median(d)), "p90": float(np.percentile(d, 90)), "max": float(d.max()),
-           "per_point": [round(float(x), 2) for x in d]}
+    out = {
+        "mean": float(d.mean()),
+        "median": float(np.median(d)),
+        "p90": float(np.percentile(d, 90)),
+        "max": float(d.max()),
+        "per_point": [round(float(x), 2) for x in d],
+    }
     if far.any():
-        out["far_mean"] = float(d[far].mean()); out["far_max"] = float(d[far].max()); out["far_n"] = int(far.sum())
+        out["far_mean"] = float(d[far].mean())
+        out["far_max"] = float(d[far].max())
+        out["far_n"] = int(far.sum())
     return out
 
 
@@ -248,7 +302,8 @@ def sections(pts, outer_f, lum_f, ct_iso, half=40.0, res=1.0):
     N, B = clx.section_basis(T)
     g = np.arange(-half, half + res / 2, res)
     U_, V_ = np.meshgrid(g, g)
-    n = len(g); c = n // 2
+    n = len(g)
+    c = n // 2
     out = {k: np.full(len(pts), np.nan) for k in ("lum_area", "out_area", "lum_u", "lum_v", "out_u", "out_v")}
     out["border"] = np.zeros(len(pts), bool)
     st = ndi.generate_binary_structure(2, 1)
@@ -257,7 +312,7 @@ def sections(pts, outer_f, lum_f, ct_iso, half=40.0, res=1.0):
         idx = clx.phys_to_idx_xyz(P.reshape(-1, 3), ct_iso)
         co = [idx[:, 2], idx[:, 1], idx[:, 0]]
         for name, vol in (("lum", lum_f), ("out", outer_f)):
-            m = (ndi.map_coordinates(vol, co, order=1, mode="constant", cval=0).reshape(n, n) >= 0.5)
+            m = ndi.map_coordinates(vol, co, order=1, mode="constant", cval=0).reshape(n, n) >= 0.5
             lab, nl = ndi.label(m, structure=st)
             l0 = lab[c, c]
             if l0 == 0 and nl:
@@ -269,7 +324,8 @@ def sections(pts, outer_f, lum_f, ct_iso, half=40.0, res=1.0):
             comp = lab == l0
             ys, xs = np.nonzero(comp)
             out[name + "_area"][i] = comp.sum() * res * res
-            out[name + "_u"][i] = (xs.mean() - c) * res; out[name + "_v"][i] = (ys.mean() - c) * res
+            out[name + "_u"][i] = (xs.mean() - c) * res
+            out[name + "_v"][i] = (ys.mean() - c) * res
             if name == "out" and (ys.min() == 0 or xs.min() == 0 or ys.max() == n - 1 or xs.max() == n - 1):
                 out["border"][i] = True
     return out
@@ -298,11 +354,19 @@ def m3_ends(cps, path, edit_curve):
     d_last = [float(np.linalg.norm(path[-1] - cps[0])), float(np.linalg.norm(path[-1] - cps[-1]))]
     # melyik veg melyik CP-hez tartozik
     if d_first[0] + d_last[1] <= d_first[1] + d_last[0]:
-        e1, e2 = d_first[0], d_last[1]; a, b = path[:1], path[-1:]
+        e1, e2 = d_first[0], d_last[1]
+        a, b = path[:1], path[-1:]
     else:
-        e1, e2 = d_last[0], d_first[1]; a, b = path[-1:], path[:1]
+        e1, e2 = d_last[0], d_first[1]
+        a, b = path[-1:], path[:1]
     s = clx.arclen(path)
-    head = path[s <= 30.0]; tail = path[s >= s[-1] - 30.0]
-    dh = clx.poly_dist(head, edit_curve)[0].max(); dt_ = clx.poly_dist(tail, edit_curve)[0].max()
-    return {"end_to_CP1_mm": e1, "end_to_CP20_mm": e2, "last30mm_max_dev_from_edit_curve_mm": float(max(dh, dt_)),
-            "length_mm": float(s[-1])}
+    head = path[s <= 30.0]
+    tail = path[s >= s[-1] - 30.0]
+    dh = clx.poly_dist(head, edit_curve)[0].max()
+    dt_ = clx.poly_dist(tail, edit_curve)[0].max()
+    return {
+        "end_to_CP1_mm": e1,
+        "end_to_CP20_mm": e2,
+        "last30mm_max_dev_from_edit_curve_mm": float(max(dh, dt_)),
+        "length_mm": float(s[-1]),
+    }
