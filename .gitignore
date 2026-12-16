@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+# betegadat es modellsuly soha nem kerulhet a repositoryba
+*.nii
+*.nii.gz
+*.dcm
+*.iso
+*.npy
+*.npz
+*.pt
+*.pth
+*.log
+*.xlsx
+*PRIVATE*
+outputs/
+results/
+data/
+cases/

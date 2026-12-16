@@ -1,0 +1,17 @@
+{
+ "min_abs_area_mm2": 40.0,
+ "min_rel_area": 0.15,
+ "min_component_area_mm2": 20.0,
+ "min_thickness_mm": 1.0,
+ "min_component_voxels_3d": 0,
+ "pixel_mm": 0.46875,
+ "slice_step_mm": 0.5,
+ "refine": true,
+ "outer_shell_mm": 1.5,
+ "close_mm": 5.0,
+ "max_hole_area_mm2": 100.0,
+ "z_gap_mm": 4.0,
+ "min_z_extent_mm": 3.0,
+ "min_component_volume_ml": 0.5,
+ "keep_fraction_of_largest": 0.05
+}

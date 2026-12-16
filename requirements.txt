@@ -1,0 +1,9 @@
+numpy
+scipy
+scikit-image
+SimpleITK
+matplotlib
+PyYAML
+PySide6
+torch
+pytest
