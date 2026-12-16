@@ -25,3 +25,6 @@ pytest>=7.0
 
 # --- Opcionális: részletesebb DICOM-metaadatokhoz ---
 # pydicom>=2.4
+
+# --- Modelltanítás ---
+torch>=2.2

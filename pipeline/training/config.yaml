@@ -1,0 +1,60 @@
+# A 2,5D U-Net tanítási konfigurációja a dolgozat 4.5 alfejezete és F.2.1. táblázata szerint.
+
+data_dir: "REPLACE/WITH/DATA/DIR"     # <data_dir>/<beteg>/image_hu.npy, labels.npy
+output_dir: "runs"
+
+split:                                # betegszintű felosztás
+  train: [P03, P07, P08, P09]
+  validation: [P05, P11]
+
+input:
+  in_channels: 5                      # középső keresztmetszet és két-két szomszédja
+  hu_window: [-160, 440]              # vágás, majd [0, 1] normalizálás
+
+model:
+  base_channels: 32                   # 32 -> 1024
+  depth: 6
+  skip_connections: [true, true, true, false, false]   # a három legnagyobb felbontású szinten
+  dropout: 0.3
+
+loss:
+  class_weights: [0.2, 1.0, 2.0]      # háttér, lumen, falrégió
+  ce: 0.8
+  dice: 0.8
+  tversky: 0.6
+  cldice: 0.3
+  tversky_alpha: 0.45                 # hamis pozitív súlya
+  tversky_beta: 0.7                   # hamis negatív súlya
+  cldice_iterations: 5
+
+training:
+  epochs: 80
+  batch_size: 32
+  learning_rate: 0.0003
+  weight_decay: 0.00003
+  grad_clip: 1.0
+  warmup_epochs: 5
+  first_cycle_epochs: 10
+  cycle_multiplier: 2.0
+  cycle_decay: 0.92                   # ciklusonként ekkora szorzóval csökken a maximum
+  min_learning_rate: 0.000001
+  early_stop_patience: 45
+  num_workers: 4
+  seed: 42
+
+augmentation:                         # F.2.1. táblázat
+  flip: true
+  rotate_deg: 25
+  scale: 0.20
+  translate: 0.08
+  elastic_prob: 0.1
+  elastic_alpha: 4.0                  # legnagyobb elmozdulás (képpont)
+  elastic_sigma: 2.5                  # az elmozdulásmező simítása
+  intensity_scale: 0.15
+  intensity_shift: 0.08
+  gamma: 0.35
+  contrast: 0.35
+  blur_prob: 0.3
+  blur_sigma: 0.9
+  noise_prob: 0.4
+  noise_std: 0.05

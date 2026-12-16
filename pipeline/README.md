@@ -41,10 +41,25 @@ Kézzel javított középvonal (3D Slicer `.mrk.json` kontrollpontok): `--center
 | `src/wall_segmentation.py`, `src/plaque_detection.py` | szabályalapú falrégió, meszesedés | 4.4 |
 | `src/outer_*.py`, `src/mask_refine_straight.py` | külső kontúr és trombus finomítása a kiegyenesített térben | 4.5 |
 | `scripts/thrombus_prelabel_aae.py` | Aortic-AAE predikció átvetítése | 4.5.2 |
+| `training/` | 2,5D U-Net: adatkészlet, modell, veszteségfüggvény, augmentáció, tanítás, kiértékelés | 4.5, 4.5.1, F.2 |
 | `experiments/` | Eikonal, VMTK és a középvonalak értékelése | 4.3.1, 5.1 |
 
 Az annotációs eszköz a `../label_maker`, a morfológiai, longitudinális és spektrális elemzés a
 `../longitudinal_app` mappában van.
+
+## Modelltanítás
+
+A `training/config.yaml` fájlban meg kell adni az adatmappát. Betegenként egy mappa szükséges
+`image_hu.npy` (kiegyenesített keresztmetszetek, HU) és `labels.npy` (0 háttér, 1 lumen, 2 falrégió) fájllal.
+
+```
+python -m training.train --config training/config.yaml
+python -m training.train --config training/config.yaml --evaluate runs/<futás>/best_model.pt
+```
+
+A konfiguráció a dolgozatban leírt beállításokat tartalmazza. Az elmentett `best_model.pt` az
+elemzőalkalmazásban is betölthető. A tanítóadat és a betanított súly nem része a repónak, ezért a
+dolgozat számszerű eredményei a repóból önmagában nem állíthatók elő.
 
 ## Kimenetek
 

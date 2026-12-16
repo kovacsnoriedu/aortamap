@@ -7,7 +7,7 @@ szakdolgozathoz (BME VIK) készült forráskód.
 
 | Mappa | Alkalmazás |
 |---|---|
-| `pipeline/` | Feldolgozó csomag: lokalizálás, lumenfinomítás, középvonal, kiegyenesítés, szabályalapú szegmentálás, tesztek ([részletek](pipeline/README.md)) |
+| `pipeline/` | Feldolgozó csomag: lokalizálás, lumenfinomítás, középvonal, kiegyenesítés, szabályalapú szegmentálás, U-Net-tanítás, tesztek ([részletek](pipeline/README.md)) |
 | `label_maker/` | Annotációs eszköz a kiegyenesített aorta-keresztmetszetek címkéinek ellenőrzésére és javítására |
 | `longitudinal_app/` | Longitudinális, morfológiai és spektrális elemzés, középvonal-ellenőrzés és kiegyenesítés |
 
@@ -20,8 +20,7 @@ A dolgozatban hivatkozott néhány modul helye:
 
 ## Ami nincs a repositoryban
 
-Betegadat, CT-felvétel, maszk, betanított modellsúly, valamint a modelltanítás és az
-adatelőkészítés kódja. A külső modellek és eszközök (TotalSegmentator, Aortic-AAE, VMTK,
+Betegadat, CT-felvétel, maszk, betanított modellsúly és az adatelőkészítő segédszkriptek. A külső modellek és eszközök (TotalSegmentator, Aortic-AAE, VMTK,
 Ultralytics YOLO) a saját forrásukból telepíthetők. A predikciót használó funkciókhoz külön modellsúly szükséges.
 
 ## Telepítés és indítás
